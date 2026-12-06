@@ -1,0 +1,10 @@
+{
+  "meta": {"title": "Gujarati Study Point", "description": "An independent platform for useful educational information for Gujarati students and citizens."},
+  "brand": {"name": "Gujarati Study Point", "tagline": "Knowledge • Education • Careers", "independent": "Independent educational platform — not an official government website"},
+  "nav": {"home": "Home", "jobs": "Government Jobs", "exams": "Exam Updates", "study": "Study Materials", "gk": "General Knowledge", "schemes": "Government Schemes", "employees": "Employee Updates", "results": "Results"},
+  "actions": {"search": "Search", "menu": "Menu", "close": "Close", "details": "View details", "all": "View all", "instagram": "Instagram", "skip": "Skip to main content"},
+  "home": {"latest": "Latest updates", "featured": "Today's essential read", "important": "Important updates", "jobs": "Latest government jobs", "employee": "Employee guidance", "resources": "Study and exam preparation", "schemes": "Useful public schemes", "newsletter": "Useful information, explained clearly.", "ad": "Reserved for advertising — currently inactive"},
+  "fixture": {"label": "Development fixture", "notice": "All information on this page is sample content for design review. No recruitment, date, or scheme shown here is an official announcement."},
+  "search": {"title": "Search this website", "placeholder": "Search a topic…", "hint": "Currently searches the homepage fixture sections.", "empty": "No matching information found."},
+  "footer": {"about": "An independent Gujarati publication for students, aspirants, employees, and citizens.", "categories": "Key sections", "policies": "Information and policies", "contact": "Contact", "privacy": "Privacy policy", "terms": "Terms and conditions", "disclaimer": "Disclaimer", "editorial": "Editorial and corrections policy", "copyright": "Gujarati Study Point. All rights reserved."}
+}

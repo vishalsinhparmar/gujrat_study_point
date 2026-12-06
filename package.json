@@ -1,0 +1,19 @@
+{
+  "name": "gujarati-study-point",
+  "private": true,
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "dev": "corepack pnpm --filter @gsp/web run dev",
+    "dev:api": "corepack pnpm --filter @gsp/database build && corepack pnpm --filter @gsp/api run dev",
+    "dev:admin": "corepack pnpm --filter @gsp/database build && corepack pnpm --filter @gsp/admin run dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "verify:release": "node scripts/release-check.mjs"
+  },
+  "devDependencies": {
+    "turbo": "^2.6.1",
+    "typescript": "^5.9.3"
+  }
+}

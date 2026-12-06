@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+overrides:
+  '@prisma/config>effect': 3.22.1
+
+onlyBuiltDependencies:
+  - sharp
+  - unrs-resolver

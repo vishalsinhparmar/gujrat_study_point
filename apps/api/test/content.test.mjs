@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import process from 'node:process';
+import {randomUUID} from 'node:crypto';
+import test from 'node:test';
+import database from '@gsp/database';
+import main from '../dist/main.js';
+import config from '../dist/config.js';
+
+test('checks database and port configuration', () => {
+  assert.throws(() => config.readConfig({}), /DATABASE_URL/);
+  assert.throws(() => config.readConfig({DATABASE_URL: 'https://example.invalid'}), /DATABASE_URL/);
+  assert.throws(() => config.readConfig({DATABASE_URL: 'postgres://localhost/db', API_PORT: '70000'}), /API_PORT/);
+  assert.equal(config.readConfig({DATABASE_URL: 'postgres://localhost/db'}).port, 4000);
+});
+
+test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST_DATABASE_URL}, async () => {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  const db = database.createDatabase(process.env.DATABASE_URL);
+  const ids = [];
+  const nonce = randomUUID();
+  const title = `પરીક્ષા વાંચન ${nonce}`;
+  const publishedAt = new Date('2025-01-01T00:00:00Z');
+  const articleSlug = `guide-${nonce}`;
+  const jobSlug = `recruitment-${nonce}`;
+  let app;
+
+  async function add(slug, {kind = 'ARTICLE', status = 'PUBLISHED', date = publishedAt, source = false} = {}) {
+    const id = randomUUID();
+    await db.content.create({
+      data: {
+        id, kind, status, publishedAt: date,
+        translations: {create: [
+          {locale: 'gu', slug, title, summary: 'અભ્યાસ માર્ગદર્શિકા', paragraphs: ['ઉદાહરણ']},
+          ...(slug === articleSlug ? [{
+            locale: 'en', slug: `english-${nonce}`, title: `Study guide ${nonce}`, summary: 'Read and review.', paragraphs: ['Example.']
+          }] : [])
+        ]},
+        ...(source ? {sources: {create: {url: 'https://example.invalid/isolated-test', verifiedAt: date}}} : {}),
+        ...(kind === 'JOB' ? {recruitment: {create: {vacancies: 1, deadline: new Date('2025-03-01T00:00:00Z')}}} : {})
+      }
+    });
+    ids.push(id);
+  }
+
+  try {
+    await add(articleSlug);
+    await db.$executeRaw`UPDATE "Content" SET "publishedAt" = now() WHERE "id" = ${ids[0]}::uuid`;
+    await add(`draft-${nonce}`, {status: 'DRAFT', date: null});
+    await add(`future-${nonce}`, {date: new Date('2099-01-01T00:00:00Z')});
+    await add(`unverified-${nonce}`, {kind: 'JOB'});
+    await add(jobSlug, {kind: 'JOB', source: true});
+
+    app = await main.createApp(true);
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl();
+    const request = async (path, status = 200) => {
+      const response = await globalThis.fetch(base + path);
+      assert.equal(response.status, status, path);
+      return response.json();
+    };
+    await request('/api/v1/health/ready');
+    const docs = await request('/api/docs-json');
+    assert.ok(docs.paths['/api/v1/content/{locale}/{kind}/{slug}']);
+    const query = encodeURIComponent(title);
+    const list = await request(`/api/v1/content/gu?q=${query}&limit=1`);
+    assert.equal(list.pagination.total, 2);
+    assert.equal(list.data.length, 1);
+    const next = await request(`/api/v1/content/gu?q=${query}&limit=1&page=2`);
+    assert.notEqual(next.data[0].slug, list.data[0].slug);
+    const literal = await request(`/api/v1/content/gu?q=${encodeURIComponent(nonce + ' %')}`);
+    assert.equal(literal.pagination.total, 0);
+    const detail = await request(`/api/v1/content/gu/ARTICLE/${articleSlug}`);
+    assert.equal(detail.data.translations.find((entry) => entry.locale === 'en').slug, `english-${nonce}`);
+    const job = await request(`/api/v1/content/gu/JOB/${jobSlug}`);
+    assert.equal(job.data.recruitment.status, 'expired');
+    assert.equal(job.data.sources.length, 1);
+    const sitemap = await request('/api/v1/content/gu/sitemap');
+    const sitemapArticle = sitemap.data.find((entry) => entry.slug === articleSlug);
+    assert.ok(sitemapArticle?.translations.some((entry) => entry.slug === `english-${nonce}`));
+    assert.ok(!sitemap.data.some((entry) => entry.slug === jobSlug || entry.slug === `draft-${nonce}` || entry.slug === `future-${nonce}`));
+    await request(`/api/v1/content/gu/JOB/unverified-${nonce}`, 404);
+    await request(`/api/v1/content/en/ARTICLE/${articleSlug}`, 404);
+    await request('/api/v1/content/gu?limit=51', 400);
+    await request('/api/v1/content/gu?unknown=anything', 400);
+  } finally {
+    await app?.close();
+    try {
+      if (ids.length) await db.content.deleteMany({where: {id: {in: ids}}});
+    } finally {
+      await db.$disconnect();
+    }
+  }
+});

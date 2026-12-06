@@ -1,0 +1,11 @@
+{
+  "name": "@gsp/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "exports": { "./tokens.css": "./src/tokens.css" },
+  "scripts": {
+    "lint": "node -e \"console.log('design tokens: ok')\"",
+    "typecheck": "node -e \"console.log('design tokens: ok')\"",
+    "test": "node -e \"console.log('design tokens: ok')\""
+  }
+}

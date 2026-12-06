@@ -1,0 +1,154 @@
+{
+  "sections": {
+    "jobs": "Government jobs",
+    "exams": "Exam updates",
+    "results": "Results and answer keys",
+    "schemes": "Government schemes",
+    "employees": "Employee updates",
+    "articles": "Articles",
+    "study": "Study materials",
+    "gk": "General knowledge",
+    "current-affairs": "Current affairs"
+  },
+  "labels": {
+    "search": "Search",
+    "category": "Category",
+    "tag": "Topic",
+    "all": "All categories",
+    "filter": "Apply filters",
+    "clear": "Clear filters",
+    "empty": "No matching entries. Try another search or clear the filters.",
+    "previous": "Previous",
+    "next": "Next",
+    "related": "Related reading",
+    "checklist": "What to check",
+    "home": "Home",
+    "breadcrumb": "Breadcrumb",
+    "position": "Position",
+    "department": "Department",
+    "vacancies": "Vacancies",
+    "qualification": "Qualification",
+    "deadline": "Deadline",
+    "status": "Status",
+    "allArticles": "Browse articles",
+    "missing": "Page not found",
+    "missingText": "Check the address or return to the homepage.",
+    "error": "This page could not load",
+    "retry": "Try again",
+    "sources": "Official source",
+    "officialNotice": "Official notification",
+    "officialApplication": "Official application",
+    "share": "Share this page",
+    "copied": "Link copied",
+    "copyError": "Copy the address from your browser to share this page.",
+    "contents": "On this page",
+    "show": "Showing {start}–{end} of {total}",
+    "navigation": "Main navigation",
+    "pages": "Result pages",
+    "published": "Published content catalog",
+    "noPublishedContent": "There are no published stories in this language yet.",
+    "contentUnavailable": "Published stories are temporarily unavailable. Please try again shortly.",
+    "publishedOn": "Published",
+    "verifiedOn": "Verified",
+    "missingTranslation": "The other language version is not available yet.",
+    "recruitmentStatus": {"open": "Open", "upcoming": "Upcoming", "expired": "Closed", "unconfirmed": "Unconfirmed"}
+  },
+  "tags": {
+    "verification": "Checking official information",
+    "preparation": "Exam preparation"
+  },
+  "jobNotice": "This sample recruitment has no official notice or application link. Use the checklist below when reviewing an actual posting.",
+  "documentNotice": "A verified PDF has not been added to this preview. Use the checks below before relying on a published study document.",
+  "info": {
+    "about": [
+      "About Gujarati Study Point",
+      "Gujarati Study Point is an independent bilingual publication for students, recruitment applicants, government employees and citizens. It explains how to find and understand official information."
+    ],
+    "contact": [
+      "Contact",
+      "Send questions or corrections to Gujarati Study Point on Instagram. For a correction, include the page URL and an official reference if available."
+    ],
+    "privacy": [
+      "Privacy policy",
+      "The preview uses a cookie to remember your language. Search and filters put your selections in the URL. Avoid entering personal information in search. Instagram applies its own privacy policy when you follow the contact link."
+    ],
+    "terms": [
+      "Terms and conditions",
+      "Use these sample guides for reference. Confirm eligibility, dates, fees and instructions with the issuing authority before making an application or payment."
+    ],
+    "disclaimer": [
+      "Disclaimer",
+      "Gujarati Study Point is an independent educational publication. The recruitment examples on this preview are demonstration records. The issuing authority is the source for official application information."
+    ],
+    "editorial": [
+      "Editorial policy",
+      "Government information should link to the issuing authority and include the date it was checked. Clearly identify explanatory material, separate it from official notices, and label sample content."
+    ],
+    "corrections": [
+      "Corrections policy",
+      "Report an error with the page URL, the passage that needs correction and the official source. Substantive corrections should describe what changed and when."
+    ]
+  },
+  "guides": {
+    "verification": [
+      "Start at the issuing department’s official website. Open the notice there and compare its reference number, issue date and post title with the copy you received.",
+      "Read the notice and later amendments together. Check the closing date, eligibility and payment instructions before submitting anything."
+    ],
+    "checklist": [
+      "Check the issuing authority, notice number, eligibility, closing date and application link.",
+      "Compare the reference number with the department’s notice archive. Read any amendment linked to the same number.",
+      "Open the application portal from the official notice and confirm the submission and payment instructions there."
+    ],
+    "study": [
+      "List the syllabus topics and start with a short diagnostic test. Assign a time block to each weak topic and leave time for questions.",
+      "At the end of the day, record the errors you made. Use the next session to revise those points before starting a new topic."
+    ],
+    "week": [
+      "Divide the syllabus into topics you can finish in individual sessions. Reserve one session for timed practice and one for revision.",
+      "After the practice session, sort mistakes into knowledge gaps and timing issues. Use that list to plan the following week."
+    ],
+    "results": [
+      "An answer key shows accepted answers. A result records scores or selection status.",
+      "Check whether the key is provisional or final. If objections are invited, read the official deadline and evidence requirements.",
+      "Match the exam date, paper code and roll number with the issuing authority’s notice."
+    ],
+    "circular": [
+      "Start with the subject, reference number, issue date and effective date. Find the section that names the employees or offices covered.",
+      "Check the annexures and later amendments before applying a provision to your own situation."
+    ],
+    "employees": [
+      [
+        "Find your pay level and effective date in the relevant order. Read the annexures for allowances and any exceptions."
+      ],
+      [
+        "Check the worker category and the employer named in the contract. Compare the order’s scope with the terms that apply to your role."
+      ],
+      [
+        "Separate provident fund and employee insurance requirements. Check coverage and contributions with the relevant authority or your employer."
+      ]
+    ],
+    "schemes": [
+      [
+        "Compare residence, income and other requirements with the latest official scheme guidelines. Check the date on which eligibility is assessed."
+      ],
+      [
+        "Read which benefits are available and how they are paid. Gather the listed documents and retain the acknowledgement after submission."
+      ],
+      [
+        "Follow the link published by the department. Compare the scheme name and current guidelines before submitting personal information."
+      ]
+    ],
+    "papers": [
+      "Match the exam name, year and paper code with the source. Check that all pages and the answer key are included.",
+      "Use the published time limit in a practice session. Review any changes to the current syllabus before using an older paper."
+    ],
+    "gk": [
+      "Organize notes by Gujarat, India and world topics. Group geography, institutions and history under separate headings.",
+      "Keep the source beside each fact, especially population or administrative figures that change over time."
+    ],
+    "news": [
+      "Record the date, place, institution and decision for each story. Distinguish the date of the event from the date it was reported.",
+      "Write one practice question for each story and check your answer against a primary source."
+    ]
+  }
+}

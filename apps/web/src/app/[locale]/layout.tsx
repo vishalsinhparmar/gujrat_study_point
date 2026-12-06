@@ -1,0 +1,48 @@
+import type {Metadata} from 'next';
+import {hasLocale, NextIntlClientProvider} from 'next-intl';
+import {getMessages, getTranslations, setRequestLocale} from 'next-intl/server';
+import {Noto_Sans_Gujarati, Noto_Serif_Gujarati, Source_Sans_3, Source_Serif_4} from 'next/font/google';
+import {notFound} from 'next/navigation';
+import {routing} from '@/i18n/routing';
+import {pageRobots, siteOrigin} from '@/content/seo';
+import '../globals.css';
+
+const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap'});
+const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap'});
+const enBody = Source_Sans_3({subsets: ['latin'], variable: '--font-en-body', display: 'swap'});
+const enHeading = Source_Serif_4({subsets: ['latin'], variable: '--font-en-heading', display: 'swap'});
+
+export function generateStaticParams() { return routing.locales.map((locale) => ({locale})); }
+
+export async function generateMetadata({params}: {params: Promise<{locale: string}>}): Promise<Metadata> {
+  const {locale} = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  const t = await getTranslations({locale, namespace: 'meta'});
+  return {
+    title: {default: t('title'), template: `%s | ${t('title')}`},
+    description: t('description'),
+    metadataBase: siteOrigin(),
+    robots: pageRobots(false)
+  };
+}
+
+export default async function LocaleLayout({children, params}: {children: React.ReactNode; params: Promise<{locale: string}>}) {
+  const {locale} = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  setRequestLocale(locale);
+  const messages = await getMessages();
+  const isGu = locale === 'gu';
+  const fonts = `${guBody.variable} ${guHeading.variable} ${enBody.variable} ${enHeading.variable}`;
+
+  return (
+    // Browser extensions can add attributes to the document root before React hydrates it.
+    <html
+      lang={locale}
+      className={fonts}
+      style={{'--font-body': isGu ? 'var(--font-gu-body)' : 'var(--font-en-body)', '--font-heading': isGu ? 'var(--font-gu-heading)' : 'var(--font-en-heading)'} as React.CSSProperties}
+      suppressHydrationWarning
+    >
+      <body><NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider></body>
+    </html>
+  );
+}

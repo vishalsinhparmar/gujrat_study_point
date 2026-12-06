@@ -1,0 +1,218 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  gu
+  en
+}
+
+enum ContentKind {
+  JOB
+  EXAM
+  RESULT
+  SCHEME
+  EMPLOYEE
+  ARTICLE
+  STUDY
+  GK
+  CURRENT_AFFAIRS
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+model Content {
+  id           String               @id @default(uuid()) @db.Uuid
+  kind         ContentKind
+  status       ContentStatus        @default(DRAFT)
+  publishedAt  DateTime?            @db.Timestamptz(3)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
+  authorId     String?              @db.Uuid
+  editorVersion Int                 @default(0)
+  author       AdminUser?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  revisions    EditorialRevision[]
+  homepageFeature HomepageFeature?
+  translations ContentTranslation[]
+  sources      OfficialSource[]
+  categories   Category[]
+  tags         Tag[]
+  recruitment  Recruitment?
+  exam         ExamDetails?
+  document     StudyDocument?
+
+  @@unique([id, kind])
+  @@index([status, kind, publishedAt, id])
+  @@index([status, publishedAt, id])
+  @@index([authorId, updatedAt, id])
+}
+
+model HomepageFeature {
+  id          Int      @id @default(1)
+  contentId   String?  @unique @db.Uuid
+  content     Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+}
+
+enum AdminRole {
+  ADMINISTRATOR
+  EDITOR
+  AUTHOR
+}
+
+enum EditorialAction {
+  CREATED
+  SAVED
+  SUBMITTED
+  RETURNED
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+  REOPENED
+  FEATURED
+  UNFEATURED
+}
+
+model AdminUser {
+  id           String              @id @default(uuid()) @db.Uuid
+  email        String              @unique @db.VarChar(254)
+  passwordHash String              @db.VarChar(255)
+  role         AdminRole           @default(AUTHOR)
+  active       Boolean             @default(true)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  sessions     AdminSession[]
+  content      Content[]
+  revisions    EditorialRevision[]
+}
+
+model AdminSession {
+  tokenHash String    @id @db.Char(64)
+  userId    String    @db.Uuid
+  expiresAt DateTime  @db.Timestamptz(3)
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EditorialRevision {
+  id        String          @id @default(uuid()) @db.Uuid
+  contentId String          @db.Uuid
+  actorId   String?         @db.Uuid
+  version   Int
+  action    EditorialAction
+  snapshot  Json
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  content   Content         @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  actor     AdminUser?      @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([contentId, version])
+  @@index([actorId])
+}
+
+model ContentTranslation {
+  contentId String      @db.Uuid
+  kind      ContentKind
+  locale    Locale
+  slug      String      @db.VarChar(160)
+  title     String      @db.VarChar(250)
+  summary   String      @db.Text
+  paragraphs String[]
+  seoTitle  String?     @db.VarChar(250)
+  seoDescription String? @db.Text
+  imageAlt   String?    @db.VarChar(250)
+  details   Json?
+  content   Content     @relation(fields: [contentId, kind], references: [id, kind], onDelete: Cascade)
+
+  @@id([contentId, locale])
+  @@unique([locale, kind, slug])
+  @@index([locale, contentId])
+}
+
+model Recruitment {
+  contentId    String    @id @db.Uuid
+  vacancies    Int?
+  opensAt      DateTime? @db.Timestamptz(3)
+  deadline     DateTime? @db.Timestamptz(3)
+  notificationUrl String? @db.Text
+  applicationUrl  String? @db.Text
+  content      Content   @relation(fields: [contentId], references: [id], onDelete: Cascade)
+}
+
+model ExamDetails {
+  contentId String    @id @db.Uuid
+  examAt    DateTime? @db.Timestamptz(3)
+  content   Content   @relation(fields: [contentId], references: [id], onDelete: Cascade)
+}
+
+model StudyDocument {
+  contentId String @id @db.Uuid
+  mediaId   String @db.Uuid
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  media     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@index([mediaId])
+}
+
+model MediaAsset {
+  id          String          @id @default(uuid()) @db.Uuid
+  storageKey  String          @unique
+  mimeType    String          @db.VarChar(120)
+  sizeBytes   Int
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  documents   StudyDocument[]
+}
+
+model OfficialSource {
+  id         String   @id @default(uuid()) @db.Uuid
+  contentId  String   @db.Uuid
+  url        String   @db.Text
+  verifiedAt DateTime @db.Timestamptz(3)
+  content    Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([contentId, url])
+}
+
+model Category {
+  id           String                @id @default(uuid()) @db.Uuid
+  translations CategoryTranslation[]
+  contents     Content[]
+}
+
+model CategoryTranslation {
+  categoryId String   @db.Uuid
+  locale     Locale
+  slug       String   @db.VarChar(160)
+  name       String   @db.VarChar(160)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, locale])
+  @@unique([locale, slug])
+}
+
+model Tag {
+  id           String           @id @default(uuid()) @db.Uuid
+  translations TagTranslation[]
+  contents     Content[]
+}
+
+model TagTranslation {
+  tagId  String @db.Uuid
+  locale Locale
+  slug   String @db.VarChar(160)
+  name   String @db.VarChar(160)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([tagId, locale])
+  @@unique([locale, slug])
+}
