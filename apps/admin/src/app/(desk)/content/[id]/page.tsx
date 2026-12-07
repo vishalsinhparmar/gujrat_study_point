@@ -1,9 +1,14 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
+import {sourcedKinds} from '@gsp/database';
+import {ContentEditor} from '@/components/content-editor';
+import {VisibilityControl} from '@/components/visibility-control';
+import {contentTypes, storedDetails, type EditorValues} from '@/lib/content-fields';
+import {editorOptions} from '@/lib/editor-options';
 import {database} from '@/lib/database';
-import {changeHomepageFeature, changeStatus, saveItem} from '@/lib/editorial-actions';
-import {scope, workflow} from '@/lib/editorial';
-import {locales, uuidPattern} from '@/lib/editorial-input';
+import {changeHomepageFeature, changeStatus, removeDraft, saveItem} from '@/lib/editorial-actions';
+import {deletableDraft, publicationHistory, scope, statusLabel, visibilityAction, workflow} from '@/lib/editorial';
+import {reviewRequirements, uuidPattern} from '@/lib/editorial-input';
 import {requireUser} from '@/lib/session';
 
 const format = new Intl.DateTimeFormat('en-IN', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'});
@@ -22,7 +27,7 @@ function inputTime(date?: Date | null) {
 
 export default async function EditItem({params, searchParams}: {
   params: Promise<{id: string}>;
-  searchParams: Promise<{error?: string; saved?: string}>;
+  searchParams: Promise<{error?: string; saved?: string; visibility?: string}>;
 }) {
   const user = await requireUser();
   const {id} = await params;
@@ -41,96 +46,123 @@ export default async function EditItem({params, searchParams}: {
     user.role === 'AUTHOR' ? null : db.homepageFeature.findUnique({where: {id: 1}, select: {contentId: true}})
   ]);
   if (!record) notFound();
-  const {saved, error} = await searchParams;
+  const {saved, error, visibility} = await searchParams;
   const editable = record.status === 'DRAFT';
   const scheduled = record.status === 'PUBLISHED' && record.publishedAt && record.publishedAt > new Date();
-  const state = scheduled ? 'scheduled' : record.status.toLowerCase().replace('_', ' ');
+  const profile = contentTypes[record.kind];
+  const action = visibilityAction(record, user.role);
+  const steps = workflow(record.status, user.role).filter((step) => step !== 'archive' || action !== 'deactivate');
+  const missing = steps.some((step) => ['submit', 'publish', 'schedule'].includes(step))
+    ? reviewRequirements(record, sourcedKinds.includes(record.kind)) : [];
+  const [options, previouslyPublished] = await Promise.all([
+    editable ? editorOptions(record) : null,
+    deletableDraft(record) ? db.editorialRevision.count({
+      where: {contentId: id, ...publicationHistory}
+    }) : null
+  ]);
   const title = record.translations.find((item) => item.locale === 'gu') ?? record.translations[0];
-  const steps = workflow(record.status, user.role);
   const featured = home?.contentId === id;
   const canFeature = Boolean(home && record.status === 'PUBLISHED' && record.publishedAt && !scheduled);
 
+  const shared = storedDetails(record.translations[0]?.details).shared;
+  const values: EditorValues = {
+    version: String(record.editorVersion),
+    vacancies: String(record.recruitment?.vacancies ?? ''),
+    'opens-at': inputTime(record.recruitment?.opensAt),
+    deadline: inputTime(record.recruitment?.deadline),
+    'notification-url': record.recruitment?.notificationUrl ?? '',
+    'application-url': record.recruitment?.applicationUrl ?? '',
+    'exam-at': inputTime(record.exam?.examAt)
+  };
+  if (options) {
+    for (const key of ['categories', 'tags'] as const) {
+      values[key] = record[key].map(({translations}) =>
+        (translations.find(({locale}) => locale === 'en') ?? translations[0])?.slug
+      ).filter(Boolean).join(',');
+    }
+    record.sources.slice(0, 10).forEach(({url, verifiedAt}, index) => {
+      values[`source-${index}-url`] = url;
+      values[`source-${index}-date`] = verifiedAt.toISOString().slice(0, 10);
+    });
+    for (const [key, value] of Object.entries(shared)) values[`detail-${key}`] = value;
+    for (const item of record.translations) {
+      const localized = storedDetails(item.details).localized;
+      const fields = {title: item.title, slug: item.slug, summary: item.summary, body: item.paragraphs.join('\n\n'),
+        'seo-title': item.seoTitle ?? '', 'seo-description': item.seoDescription ?? ''};
+      for (const [key, value] of Object.entries(fields)) values[`${item.locale}-${key}`] = value;
+      for (const [key, value] of Object.entries(localized)) values[`${item.locale}-detail-${key}`] = value;
+    }
+  }
+
   return (
     <>
-      <nav aria-label="Breadcrumb"><Link href="/">Content</Link> / {record.kind.toLowerCase().replaceAll('_', ' ')}</nav>
+      <nav aria-label="Breadcrumb"><Link href="/">Content</Link> / <Link href={`/?kind=${record.kind}`}>{profile.label}</Link></nav>
       <div className="heading">
         <h1 lang={title?.locale}>{title?.title ?? 'Untitled draft'}</h1>
-        <span className="badge">{state}</span>
+        <span className="badge">{statusLabel(record)}</span>
+        {previouslyPublished === 0 && <Link href="#delete-draft">Delete draft</Link>}
       </div>
       {record.publishedAt && <p className="muted">Publication time {format.format(record.publishedAt)} UTC</p>}
       {saved === '1' && <p role="status" className="notice">Changes saved.</p>}
+      {(visibility === 'active' || visibility === 'inactive') &&
+        <p role="status" className="notice">{visibility === 'active' ? 'Content is now visible on the website.' : 'Content is now hidden from the website.'}</p>}
       {typeof error === 'string' && <p role="alert" className="notice error">{error.slice(0, 350)}</p>}
-      <form action={saveItem.bind(null, id)} className="stack">
-        <input type="hidden" name="version" value={record.editorVersion}/>
-        <div className="translation-grid">
-          {locales.map((locale) => {
-            const translation = record.translations.find((item) => item.locale === locale);
-            return (
-              <fieldset key={locale} disabled={!editable}>
-                <legend>{locale === 'gu' ? 'Gujarati · ગુજરાતી' : 'English'}</legend>
-                <label>Title<input lang={locale} name={`${locale}-title`} maxLength={250} defaultValue={translation?.title}/></label>
-                <label>URL slug<input lang={locale} name={`${locale}-slug`} maxLength={160} defaultValue={translation?.slug}/></label>
-                <label>Summary<textarea lang={locale} name={`${locale}-summary`} maxLength={1500} rows={3} defaultValue={translation?.summary}/></label>
-                <label>Body <span className="muted">Separate paragraphs with a blank line.</span>
-                  <textarea lang={locale} name={`${locale}-body`} maxLength={30000} rows={8} defaultValue={translation?.paragraphs.join('\n\n')}/></label>
-                <label>SEO title<input lang={locale} name={`${locale}-seo-title`} maxLength={250} defaultValue={translation?.seoTitle ?? ''}/></label>
-                <label>SEO description<textarea lang={locale} name={`${locale}-seo-description`} maxLength={500} rows={2} defaultValue={translation?.seoDescription ?? ''}/></label>
-              </fieldset>
-            );
-          })}
-        </div>
-        <fieldset disabled={!editable}>
-          <legend>Categories and tags</legend>
-          <p className="muted">Use comma-separated slugs from the <Link href="/taxonomy">taxonomy list</Link>.</p>
-          <label>Category slugs<input name="categories" maxLength={2000}
-            defaultValue={record.categories.map(({translations}) => translations[0]?.slug).filter(Boolean).join(', ')}/></label>
-          <label>Tag slugs<input name="tags" maxLength={2000}
-            defaultValue={record.tags.map(({translations}) => translations[0]?.slug).filter(Boolean).join(', ')}/></label>
-        </fieldset>
-        <fieldset disabled={!editable}>
-          <legend>Official references</legend>
-          <label htmlFor="sources">Verified sources</label>
-          <p className="muted" id="source-hint">Enter one per line as YYYY-MM-DD followed by the HTTPS URL. Use the date you checked the official source.</p>
-          <textarea id="sources" name="sources" aria-describedby="source-hint" rows={3} maxLength={10000}
-            defaultValue={record.sources.map(({verifiedAt, url}) => `${verifiedAt.toISOString().slice(0, 10)} ${url}`).join('\n')}/>
-        </fieldset>
-        {record.kind === 'JOB' && <fieldset disabled={!editable}>
-          <legend>Recruitment</legend>
-          <div className="translation-grid">
-            <label>Vacancies<input name="vacancies" type="number" min={1} max={2147483647} defaultValue={record.recruitment?.vacancies ?? ''}/></label>
-            <label>Opens (UTC)<input name="opens-at" type="datetime-local" defaultValue={inputTime(record.recruitment?.opensAt)}/></label>
-            <label>Deadline (UTC)<input name="deadline" type="datetime-local" defaultValue={inputTime(record.recruitment?.deadline)}/></label>
-            <label>Official notification URL<input name="notification-url" type="url" maxLength={2048} defaultValue={record.recruitment?.notificationUrl ?? ''}/></label>
-            <label>Official application URL<input name="application-url" type="url" maxLength={2048} defaultValue={record.recruitment?.applicationUrl ?? ''}/></label>
-          </div>
-        </fieldset>}
-        {record.kind === 'EXAM' && <fieldset disabled={!editable}>
-          <legend>Exam details</legend>
-          <label>Exam time (UTC)<input type="datetime-local" name="exam-at" defaultValue={inputTime(record.exam?.examAt)}/></label>
-        </fieldset>}
-        {editable && <button type="submit">Save draft</button>}
-      </form>
+      {action && <section className="section">
+        <h2>Website visibility</h2>
+        <p>{action === 'activate' ? 'Activate to restore this item at its existing website address.' : 'Deactivate to remove this item from the website. You can activate it again later.'}</p>
+        <VisibilityControl id={id} version={record.editorVersion} action={action} destination={`/content/${id}`}/>
+      </section>}
+      {options && <ContentEditor key={record.editorVersion} action={saveItem.bind(null, id)} kind={record.kind}
+        initialValues={values} options={options}/>}
+      {missing.length > 0 && <section className="section">
+        <h2>Required before publication</h2>
+        <p className="muted">{editable ? 'Add these details and save the draft before submitting it for review.' : 'Return this item to draft to fill in these details.'}</p>
+        <ul>{missing.map((entry) => <li key={entry}>{entry}</li>)}</ul>
+      </section>}
       {!!record.translations.length && <section className="section">
         <h2>Private preview</h2>
         <div className="translation-grid">
           {record.translations.map((item) => <article className="preview" key={item.locale} lang={item.locale}>
             <h3>{item.title}</h3><p className="muted">{item.summary}</p>
+            {profile.localized.some(({id}) => storedDetails(item.details).localized[id]) && <dl className="editor-facts">
+              {profile.localized.map((spec) => {
+                const value = storedDetails(item.details).localized[spec.id];
+                return value ? <div key={spec.id}><dt>{spec.label}</dt><dd>{value}</dd></div> : null;
+              })}
+            </dl>}
             {item.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
           </article>)}
         </div>
+      </section>}
+      {(Object.keys(shared).length > 0 || record.sources.length > 0 || record.recruitment || record.exam ||
+        record.categories.length > 0 || record.tags.length > 0) && <section className="section">
+        <h2>Saved details</h2>
+        <dl className="editor-facts">
+          {profile.shared.map(({id, label}) => shared[id] ? <div key={id}><dt>{label}</dt><dd>{shared[id]}</dd></div> : null)}
+          {record.recruitment?.vacancies != null && <div><dt>Vacancies</dt><dd>{record.recruitment.vacancies}</dd></div>}
+          {record.recruitment?.opensAt && <div><dt>Applications open</dt><dd>{format.format(record.recruitment.opensAt)} UTC</dd></div>}
+          {record.recruitment?.deadline && <div><dt>Application deadline</dt><dd>{format.format(record.recruitment.deadline)} UTC</dd></div>}
+          {record.recruitment?.notificationUrl && <div><dt>Official notification</dt><dd>{record.recruitment.notificationUrl}</dd></div>}
+          {record.recruitment?.applicationUrl && <div><dt>Official application</dt><dd>{record.recruitment.applicationUrl}</dd></div>}
+          {record.exam?.examAt && <div><dt>Exam time</dt><dd>{format.format(record.exam.examAt)} UTC</dd></div>}
+          {record.categories.length > 0 && <div><dt>Categories</dt><dd>{record.categories.map(({translations}) => translations[0]?.name).filter(Boolean).join(', ')}</dd></div>}
+          {record.tags.length > 0 && <div><dt>Tags</dt><dd>{record.tags.map(({translations}) => translations[0]?.name).filter(Boolean).join(', ')}</dd></div>}
+          {record.sources.map(({url, verifiedAt}) => <div key={url}><dt>Official reference</dt><dd>{url} · verified {verifiedAt.toISOString().slice(0, 10)}</dd></div>)}
+        </dl>
       </section>}
       {!!steps.length && <section className="section">
         <h2>Workflow</h2>
         <form action={changeStatus.bind(null, id)} className="inline-form">
           <input type="hidden" name="version" value={record.editorVersion}/>
           {steps.filter((step) => step !== 'schedule').map((step) =>
-            <button type="submit" name="action" value={step} className={step === 'publish' || step === 'submit' ? undefined : 'secondary'} key={step}>{actions[step]}</button>)}
+            <button type="submit" name="action" value={step} className={step === 'publish' || step === 'submit' ? undefined : 'secondary'} key={step}
+              disabled={missing.length > 0 && (step === 'publish' || step === 'submit')}>{actions[step]}</button>)}
         </form>
         {steps.some((step) => step === 'schedule') && <form action={changeStatus.bind(null, id)} className="inline-form schedule">
           <input type="hidden" name="version" value={record.editorVersion}/>
           <input type="hidden" name="action" value="schedule"/>
           <label>Publication time (UTC)<input name="schedule-at" type="datetime-local" required/></label>
-          <button type="submit">{actions.schedule}</button>
+          <button type="submit" disabled={missing.length > 0}>{actions.schedule}</button>
         </form>}
       </section>}
       {(featured || canFeature) && <section className="section">
@@ -142,6 +174,16 @@ export default async function EditItem({params, searchParams}: {
           <button type="submit" name="feature-action" value={featured ? 'clear' : 'select'} className="secondary">
             {featured ? 'Remove from homepage lead' : 'Set as homepage lead'}
           </button>
+        </form>
+      </section>}
+      {previouslyPublished === 0 && <section className="section" id="delete-draft">
+        <h2>Delete draft</h2>
+        <form action={removeDraft.bind(null, id)} className="stack">
+          <input type="hidden" name="version" value={record.editorVersion}/>
+          <label className="editor-option"><input type="checkbox" name="confirm-delete" value="yes" required/>
+            Permanently delete this unpublished draft and its revision history
+          </label>
+          <button type="submit" className="secondary">Delete draft</button>
         </form>
       </section>}
       <section className="section">

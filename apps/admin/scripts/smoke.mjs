@@ -100,22 +100,76 @@ try {
   await expectRedirect(await submit('/taxonomy?kind=tag', 'Create tag', {
     slug: tagSlug, 'gu-name': 'કસોટી', 'en-name': 'Practice'
   }, editor), /status=saved$/);
-  const path = await expectRedirect(await submit('/', 'Create draft', {kind: 'JOB'}, author), /^\/content\//);
-  const adminDraft = await expectRedirect(await submit('/', 'Create draft', {kind: 'ARTICLE'}, administrator), /^\/content\//);
-  assert.equal((await fetchPage(adminDraft, author)).status, 404);
+  const jobForm = '/content/new?kind=JOB';
+  const articleForm = '/content/new?kind=ARTICLE';
+  const invalid = await submit(jobForm, 'Create draft', {kind: 'JOB', 'gu-title': 'Keep this title', vacancies: '0'}, author);
+  assert.equal(invalid.status, 200);
+  const invalidHtml = await invalid.text();
+  assert.ok(invalidHtml.includes('value="Keep this title"'));
+  assert.ok(invalidHtml.includes('id="gu-summary-error"'));
+  assert.ok(invalidHtml.includes('id="vacancies-error"'));
+  assert.equal(await db.content.count({where: {authorId: users[0].id}}), 0);
   const draft = {
     'gu-title': 'કસોટી પ્રકાશન', 'gu-slug': slug, 'gu-summary': 'કસોટી માટે', 'gu-body': 'આ એક કસોટી છે.',
     'en-title': 'CMS integration fixture', 'en-slug': `${slug}-en`, 'en-summary': 'Verification only.', 'en-body': 'Test content.',
-    vacancies: '3'
+    'gu-detail-department': 'પરીક્ષણ વિભાગ', 'gu-detail-position': 'કસોટી પદ', 'gu-detail-qualification': 'કસોટી લાયકાત',
+    'en-detail-department': 'Test department', 'en-detail-position': 'Test position', 'en-detail-qualification': 'Test qualification',
+    vacancies: '3', deadline: '2030-01-01T18:00'
   };
+  const path = (await expectRedirect(await submit(jobForm, 'Create draft', {...draft, kind: 'JOB'}, author), /^\/content\/.+\?saved=1$/)).split('?')[0];
+  const guOnlySlug = `${slug}-gu-only`;
+  const articleDraft = {kind: 'ARTICLE', 'gu-title': 'ફક્ત ગુજરાતી કસોટી', 'gu-slug': guOnlySlug,
+    'gu-summary': 'ઉદાહરણ', 'gu-body': 'ચકાસણી.'};
+  const adminDraft = (await expectRedirect(await submit(articleForm, 'Create draft', articleDraft, administrator), /^\/content\//)).split('?')[0];
+  assert.equal((await fetchPage(adminDraft, author)).status, 404);
+  const deletePath = (await expectRedirect(await submit(articleForm, 'Create draft', {...articleDraft, 'gu-slug': `${slug}-delete`}, administrator), /^\/content\//)).split('?')[0];
+  const deleteList = await (await fetchPage(`/?status=DRAFT&q=${slug}-delete`, administrator)).text();
+  assert.ok(deleteList.includes(`href="${deletePath}#delete-draft"`));
+  await expectRedirect(await submit(deletePath, 'Delete draft', {}, administrator), /error=/);
+  await expectRedirect(await submit(deletePath, 'Delete draft', {'confirm-delete': 'yes'}, administrator), /deleted=1$/);
+  assert.equal((await fetchPage(deletePath, administrator)).status, 404);
+  const ownDraft = (await expectRedirect(await submit(articleForm, 'Create draft', {
+    ...articleDraft, 'gu-slug': `${slug}-own-draft`
+  }, author), /^\/content\//)).split('?')[0];
+  await expectRedirect(await submit(ownDraft, 'Delete draft', {'confirm-delete': 'yes'}, author), /deleted=1$/);
+  assert.equal((await fetchPage(ownDraft, author)).status, 404);
+  for (const [kind, field, value, label] of [
+    ['EXAM', 'detail-stage', 'Admit card', 'Update type'],
+    ['RESULT', 'detail-result-type', 'Merit list', 'Result type'],
+    ['SCHEME', 'gu-detail-benefits', 'કસોટી લાભ', 'Benefits'],
+    ['EMPLOYEE', 'detail-reference-number', 'CIRC-001', 'Circular or resolution number'],
+    ['STUDY', 'detail-format', 'Practice set', 'Resource format'],
+    ['GK', 'detail-difficulty', 'Intermediate', 'Difficulty'],
+    ['CURRENT_AFFAIRS', 'detail-event-date', '2025-01-01', 'Event date']
+  ]) {
+    const formPath = `/content/new?kind=${kind}`;
+    const createForm = await (await fetchPage(formPath, administrator)).text();
+    assert.ok(createForm.includes(`for="${field}">${label}</label>`), `${kind} has a dedicated ${label} field`);
+    const values = {...articleDraft, kind, 'gu-slug': `${slug}-${kind.toLowerCase().replaceAll('_', '-')}`, [field]: value};
+    const item = (await expectRedirect(await submit(formPath, 'Create draft', values, administrator), /^\/content\//)).split('?')[0];
+    const updateTitle = `Updated ${kind} draft`;
+    await expectRedirect(await submit(item, 'Save draft', {...values, 'gu-title': updateTitle}, administrator), /saved=1$/);
+    const saved = await db.content.findUniqueOrThrow({where: {id: item.split('/').at(-1)}, include: {translations: true}});
+    assert.equal(saved.kind, kind);
+    assert.equal(saved.translations[0].title, updateTitle);
+    const group = field.startsWith('gu-') ? 'localized' : 'shared';
+    assert.equal(saved.translations[0].details.editorial[group][field.split('detail-')[1]], value);
+    await expectRedirect(await submit(item, 'Delete draft', {'confirm-delete': 'yes'}, administrator), /deleted=1$/);
+  }
+  const list = await (await fetchPage('/?kind=JOB&q=CMS+integration', administrator)).text();
+  assert.ok(list.includes(`href="${path}"`));
+  assert.ok(!list.includes(`href="${adminDraft}"`));
   await expectRedirect(await submit(path, 'Save draft', draft, author), /saved=1$/);
-  await expectRedirect(await submit(path, 'Save draft', {...draft, version: '0'}, author), /error=/);
+  const stale = await submit(path, 'Save draft', {...draft, 'en-title': 'Keep my stale edit', version: '0'}, author);
+  assert.equal(stale.status, 200);
+  const staleHtml = await stale.text();
+  assert.ok(staleHtml.includes('Copy your changes before reloading'));
+  assert.ok(staleHtml.includes('value="Keep my stale edit"'));
   await publicStatus('JOB', slug, 404);
-  await expectRedirect(await submit(path, 'Submit for review', {action: 'submit'}, author), /saved=1$/);
-  await publicStatus('JOB', slug, 404);
-  await expectRedirect(await submit(path, 'Publish now', {action: 'publish'}, editor), /error=/);
-  await expectRedirect(await submit(path, 'Return to draft', {action: 'return'}, editor), /saved=1$/);
-  const source = {sources: '2025-01-01 https://example.invalid/cms-test-only', categories: categorySlug, tags: tagSlug};
+  assert.ok((await (await fetchPage(path, author)).text()).includes('At least one official HTTPS source'));
+  await expectRedirect(await submit(path, 'Submit for review', {action: 'submit'}, author), /error=/);
+  const source = {'source-0-url': 'https://example.invalid/cms-test-only', 'source-0-date': '2025-01-01',
+    categories: categorySlug, tags: tagSlug};
   await expectRedirect(await submit(path, 'Save draft', {...draft, ...source}, author), /saved=1$/);
   await expectRedirect(await submit(path, 'Save draft', {...draft, ...source}, author), /saved=1$/);
   await expectRedirect(await submit(path, 'Submit for review', {action: 'submit'}, author), /saved=1$/);
@@ -132,6 +186,7 @@ try {
   assert.equal(english.status, 200);
   const detail = (await english.json()).data;
   assert.equal(detail.recruitment.vacancies, 3);
+  assert.equal(detail.details.editorial.localized.position, 'Test position');
   assert.deepEqual(detail.categories, [{name: 'Career guidance', slug: categorySlug}]);
   assert.deepEqual(detail.tags, [{name: 'Practice', slug: tagSlug}]);
   const taxonomyFilter = await globalThis.fetch(`${api}/api/v1/content/en?category=${categorySlug}&tag=${tagSlug}`);
@@ -141,10 +196,6 @@ try {
   assert.ok(/Version \d+ · published/.test(history), 'Revision history lists the publication action.');
   assert.ok(!(await (await fetchPage(path, author)).text()).includes('Set as homepage lead'));
 
-  const guOnlySlug = `${slug}-gu-only`;
-  await expectRedirect(await submit(adminDraft, 'Save draft', {
-    'gu-title': 'ફક્ત ગુજરાતી કસોટી', 'gu-slug': guOnlySlug, 'gu-summary': 'ઉદાહરણ', 'gu-body': 'ચકાસણી.'
-  }, administrator), /saved=1$/);
   await expectRedirect(await submit(adminDraft, 'Submit for review', {action: 'submit'}, administrator), /saved=1$/);
   await expectRedirect(await submit(adminDraft, 'Publish now', {action: 'publish'}, administrator), /saved=1$/);
   assert.equal((await homepage('gu')).lead.slug, guOnlySlug);
@@ -160,7 +211,13 @@ try {
       const html = await response.text();
       assert.ok(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].includes(expected), `${locale} homepage renders the selected lead`);
       assert.ok(html.includes(`href="/${locale}/published?category=jobs"`));
+      assert.ok(html.includes(`class="nav-link" aria-current="page" href="/${locale}"`));
       assert.ok(!html.includes('prototype-banner'));
+      const category = await globalThis.fetch(`${web}/${locale}/published?category=jobs`);
+      assert.equal(category.status, 200);
+      const categoryHtml = await category.text();
+      assert.ok(categoryHtml.includes(`class="nav-link" aria-current="page" href="/${locale}/published?category=jobs"`));
+      assert.ok(!categoryHtml.includes(`class="nav-link" aria-current="page" href="/${locale}"`));
     }
     const legacy = await globalThis.fetch(`${web}/en/jobs`, {redirect: 'manual'});
     assert.equal(legacy.status, 307);
@@ -176,14 +233,35 @@ try {
   assert.equal((await homepage('gu')).lead.slug, guOnlySlug);
   await expectRedirect(await submit(adminDraft, 'Set as homepage lead', {'feature-action': 'select'}, administrator), /saved=1$/);
   assert.equal((await homepage('en')).lead.slug, `${slug}-en`, 'Missing translations use the latest in-language story.');
-  await expectRedirect(await submit(path, 'Archive', {action: 'archive'}, editor), /saved=1$/);
+  const activeList = `/?status=PUBLISHED&q=${slug}-en`;
+  const inactiveList = `/?status=INACTIVE&q=${slug}-en`;
+  assert.ok((await (await fetchPage(activeList, editor)).text()).includes('>Deactivate</button>'));
+  assert.ok(!(await (await fetchPage(path, author)).text()).includes('>Deactivate</button>'));
+  const previousPublication = (await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}})).publishedAt;
+  await expectRedirect(await submit(activeList, 'Deactivate', {visibility: 'deactivate'}, editor), /visibility=inactive$/);
   await publicStatus('JOB', slug, 404);
-  await expectRedirect(await submit(adminDraft, 'Archive', {action: 'archive'}, administrator), /saved=1$/);
+  const hidden = await globalThis.fetch(`${api}/api/v1/content/en?category=${categorySlug}`);
+  assert.equal(hidden.status, 200);
+  assert.deepEqual((await hidden.json()).data, []);
+  const hiddenHome = await homepage('gu');
+  assert.ok(!hiddenHome.sections.jobs.some((entry) => entry.slug === slug));
+  assert.notEqual(hiddenHome.lead?.slug, slug);
+  if (web) {
+    assert.equal((await globalThis.fetch(`${web}/en/published/jobs/${slug}-en`)).status, 404);
+    assert.ok(!(await (await globalThis.fetch(`${web}/en/published?topic=${categorySlug}`)).text()).includes(`href="/en/published/jobs/${slug}-en"`));
+  }
+  await expectRedirect(await submit(inactiveList, 'Activate', {visibility: 'activate'}, editor), /visibility=active$/);
+  await publicStatus('JOB', slug, 200);
+  assert.deepEqual((await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}})).publishedAt, previousPublication);
+  if (web) assert.equal((await globalThis.fetch(`${web}/en/published/jobs/${slug}-en`)).status, 200);
+  await expectRedirect(await submit(path, 'Deactivate', {visibility: 'deactivate'}, editor), /visibility=inactive$/);
+  await publicStatus('JOB', slug, 404);
+  await expectRedirect(await submit(adminDraft, 'Deactivate', {visibility: 'deactivate'}, administrator), /visibility=inactive$/);
   assert.equal((await db.homepageFeature.findUniqueOrThrow({where: {id: 1}})).contentId, null);
   assert.notEqual((await homepage('gu')).lead?.slug, guOnlySlug);
   await expectRedirect(await submit('/', 'Sign out', {}, author), /^\/login$/);
   assert.equal((await fetchPage('/', author)).status, 307);
-  console.log(`Editorial workflow, homepage selection, bilingual fallback, taxonomy, and session revocation passed${web ? ', including rendered website checks' : ''}.`);
+  console.log(`All nine content types, draft deletion, public visibility, editorial workflow, homepage selection, taxonomy, and sessions passed${web ? ', including rendered website checks' : ''}.`);
 } finally {
   const ids = users.map(({id}) => id);
   try {

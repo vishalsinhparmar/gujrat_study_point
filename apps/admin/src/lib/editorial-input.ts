@@ -1,6 +1,12 @@
 import {ContentKind} from '@gsp/database';
+import {contentTypes, languageLabels, storedDetails, textFields, type EditorValues} from './content-fields';
 
 export class ValidationError extends Error {}
+export class FormValidationError extends ValidationError {
+  constructor(readonly errors: Record<string, string>) {
+    super('Review the highlighted fields.');
+  }
+}
 
 export const locales = ['gu', 'en'] as const;
 export const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -32,62 +38,144 @@ function httpsUrl(value: string) {
   return url.href;
 }
 
-function taxonomySlugs(form: FormData, key: string) {
-  const slugs = [...new Set(field(form, key, 2000).split(',').map((slug) => slug.trim()).filter(Boolean))];
-  if (slugs.length > 10 || slugs.some((slug) => slug.length > 160 || !slugPattern.test(slug))) {
-    throw new ValidationError(`Enter up to 10 valid ${key} slugs separated by commas.`);
+export function editorValues(form: FormData): EditorValues {
+  const result: EditorValues = {};
+  for (const [key, value] of form) {
+    if (!/^[a-z][a-z0-9-]{0,59}$/.test(key) || typeof value !== 'string') continue;
+    const part = value.slice(0, 32_000);
+    if (key === 'categories' || key === 'tags') {
+      result[key] = [result[key], part].filter(Boolean).join(',').slice(0, 2000);
+    } else if (!Object.hasOwn(result, key)) result[key] = part;
   }
-  return slugs;
+  return result;
 }
 
 export function parseDraft(form: FormData, kind: ContentKind) {
+  const errors: Record<string, string> = {};
+  const profile = contentTypes[kind];
+  function read(key: string, label: string, limit: number) {
+    try {
+      return field(form, key, limit);
+    } catch {
+      errors[key] = `${label} must be ${limit.toLocaleString('en-IN')} characters or fewer.`;
+      return '';
+    }
+  }
+  function checked<T>(key: string, parse: () => T): T | null {
+    try {
+      return parse();
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      errors[key] = error.message;
+      return null;
+    }
+  }
+  const shared = Object.fromEntries(profile.shared.flatMap((spec) => {
+    const key = `detail-${spec.id}`;
+    const value = read(key, spec.label, spec.type === 'url' ? 2048 : 250);
+    if (!value) return [];
+    if (spec.type === 'url') checked(key, () => httpsUrl(value));
+    if (spec.type === 'date') checked(key, () => dateField(value, spec.label.toLowerCase()));
+    if (spec.options && !spec.options.includes(value)) errors[key] = `Choose a valid ${spec.label.toLowerCase()}.`;
+    return [[spec.id, value]];
+  }));
   const translations = locales.flatMap((locale) => {
-    const title = field(form, `${locale}-title`, 250);
-    const slug = field(form, `${locale}-slug`, 160);
-    const summary = field(form, `${locale}-summary`, 1500);
-    const body = field(form, `${locale}-body`, 30_000);
-    const seoTitle = field(form, `${locale}-seo-title`, 250) || null;
-    const seoDescription = field(form, `${locale}-seo-description`, 500) || null;
-    if (![title, slug, summary, body, seoTitle, seoDescription].some(Boolean)) return [];
-    if (!title || !summary || !body || !slugPattern.test(slug)) {
-      throw new ValidationError(`Complete the ${locale === 'gu' ? 'Gujarati' : 'English'} title, slug, summary and body.`);
+    const values = Object.fromEntries(textFields.map(({id, label, size}) => [id, read(`${locale}-${id}`, label, size)]));
+    const localized = Object.fromEntries(profile.localized.flatMap((spec) => {
+      const value = read(`${locale}-detail-${spec.id}`, spec.label, spec.type === 'textarea' ? 1500 : 250);
+      return value ? [[spec.id, value]] : [];
+    }));
+    if (!Object.values(values).some(Boolean) && !Object.keys(localized).length) return [];
+    for (const id of ['title', 'slug', 'summary', 'body']) {
+      if (!values[id]) errors[`${locale}-${id}`] ??= `Enter the ${languageLabels[locale]} ${id === 'slug' ? 'URL slug' : id}.`;
     }
-    return [{locale, title, slug, summary, paragraphs: body.split(/\n\s*\n/).map((p) => p.trim()), seoTitle, seoDescription}];
+    if (values.slug && !slugPattern.test(values.slug)) errors[`${locale}-slug`] = 'Use letters or numbers separated by single hyphens.';
+    return [{
+      locale, title: values.title, slug: values.slug, summary: values.summary,
+      paragraphs: values.body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
+      seoTitle: values['seo-title'] || null, seoDescription: values['seo-description'] || null,
+      details: {editorial: {shared, localized}}
+    }];
   });
-  if (!translations.length) throw new ValidationError('Add at least one language version.');
-
-  const lines = field(form, 'sources', 10_000).split('\n').map((line) => line.trim()).filter(Boolean);
-  if (lines.length > 10) throw new ValidationError('Add at most 10 sources.');
-  const sources = lines.map((line) => {
-    const [, day, link] = /^(\S+)\s+(\S+)$/.exec(line) ?? [];
-    const verifiedAt = day ? dateField(day, 'verification date') : null;
-    const url = link ? httpsUrl(link) : null;
-    if (!url || !verifiedAt || verifiedAt > new Date()) {
-      throw new ValidationError('For each source, enter a past or current UTC date followed by an HTTPS link.');
+  if (!translations.length) {
+    for (const id of ['title', 'slug', 'summary', 'body']) {
+      errors[`gu-${id}`] ??= `Enter the Gujarati ${id === 'slug' ? 'URL slug' : id}, or complete the English version instead.`;
     }
-    return {url, verifiedAt};
-  });
-  if (new Set(sources.map(({url}) => url)).size !== sources.length) throw new ValidationError('Remove duplicate sources.');
+  }
 
-  const vacanciesValue = field(form, 'vacancies', 10);
+  const urls = new Set<string>();
+  const sources = Array.from({length: 10}, (_, index) => index).flatMap((index) => {
+    const urlKey = `source-${index}-url`;
+    const dateKey = `source-${index}-date`;
+    const link = read(urlKey, 'Official source URL', 2048);
+    const day = read(dateKey, 'Verification date', 10);
+    if (!link && !day) return [];
+    const url = checked(urlKey, () => httpsUrl(link));
+    const verifiedAt = checked(dateKey, () => dateField(day, 'verification date'));
+    if (!url) errors[urlKey] ??= 'Enter the official HTTPS source URL.';
+    if (!verifiedAt || verifiedAt > new Date()) errors[dateKey] ??= 'Enter today’s date or an earlier verification date.';
+    if (!url || !verifiedAt || errors[dateKey]) return [];
+    if (urls.has(url)) errors[urlKey] = 'This official source is already listed.';
+    urls.add(url);
+    return [{url, verifiedAt}];
+  });
+
+  const vacanciesValue = kind === 'JOB' ? read('vacancies', 'Vacancies', 10) : '';
   const vacancies = vacanciesValue ? Number(vacanciesValue) : null;
   if (vacancies !== null && (!/^\d+$/.test(vacanciesValue) || vacancies < 1 || vacancies > 2_147_483_647)) {
-    throw new ValidationError('Enter a positive number of vacancies.');
+    errors.vacancies = 'Enter a positive whole number of vacancies.';
   }
   const recruitment = kind === 'JOB' ? {
     vacancies,
-    opensAt: dateField(field(form, 'opens-at', 16), 'opening time', true),
-    deadline: dateField(field(form, 'deadline', 16), 'deadline', true),
-    notificationUrl: httpsUrl(field(form, 'notification-url', 2048)),
-    applicationUrl: httpsUrl(field(form, 'application-url', 2048))
+    opensAt: checked('opens-at', () => dateField(read('opens-at', 'Opening time', 16), 'opening time', true)),
+    deadline: checked('deadline', () => dateField(read('deadline', 'Application deadline', 16), 'application deadline', true)),
+    notificationUrl: checked('notification-url', () => httpsUrl(read('notification-url', 'Official notification URL', 2048))),
+    applicationUrl: checked('application-url', () => httpsUrl(read('application-url', 'Official application URL', 2048)))
   } : null;
   if (recruitment?.opensAt && recruitment.deadline && recruitment.opensAt > recruitment.deadline) {
-    throw new ValidationError('The deadline must follow the opening time.');
+    errors.deadline = 'The deadline must be on or after the opening time.';
   }
-  const examAt = kind === 'EXAM' ? dateField(field(form, 'exam-at', 16), 'exam time', true) : null;
-  return {translations, sources, recruitment, examAt,
-    categories: taxonomySlugs(form, 'categories'),
-    tags: taxonomySlugs(form, 'tags')};
+  const examAt = kind === 'EXAM' ? checked('exam-at', () => dateField(read('exam-at', 'Exam time', 16), 'exam time', true)) : null;
+  function taxonomy(key: 'categories' | 'tags') {
+    const slugs = [...new Set(form.getAll(key).flatMap((value) => typeof value === 'string' ? value.split(',').map((slug) => slug.trim()).filter(Boolean) : ['!']))];
+    if (slugs.length > 10 || slugs.some((slug) => slug.length > 160 || !slugPattern.test(slug))) errors[key] = `Select up to 10 valid ${key}.`;
+    return slugs;
+  }
+  const categories = taxonomy('categories');
+  const tags = taxonomy('tags');
+  if (Object.keys(errors).length) throw new FormValidationError(errors);
+  return {translations, sources, recruitment, examAt, categories, tags};
+}
+
+export function reviewRequirements(record: {
+  kind: ContentKind;
+  translations: {locale: 'gu' | 'en'; title: string; slug: string; summary: string; paragraphs: string[]; details: unknown}[];
+  recruitment: {deadline: Date | null} | null;
+  sources: {url: string; verifiedAt: Date}[];
+}, needsSource: boolean) {
+  const {translations, kind} = record;
+  if (!translations.length) return ['Save a complete Gujarati or English version.'];
+  const profile = contentTypes[kind];
+  const missing: string[] = [];
+  for (const translation of translations) {
+    const language = languageLabels[translation.locale];
+    const {localized} = storedDetails(translation.details);
+    if (!translation.title || !translation.slug || !translation.summary || !translation.paragraphs.some(Boolean)) {
+      missing.push(`${language}: title, slug, summary and body.`);
+    }
+    for (const spec of profile.localized) {
+      if (spec.required && !localized[spec.id]) missing.push(`${language}: ${spec.label}.`);
+    }
+  }
+  const {shared} = storedDetails(translations[0].details);
+  for (const spec of profile.shared) {
+    if (spec.required && !shared[spec.id]) missing.push(`${spec.label}.`);
+  }
+  if (kind === 'JOB' && !record.recruitment?.deadline) missing.push('Application deadline (UTC).');
+  if (needsSource && !record.sources.some(({url, verifiedAt}) => url.startsWith('https://') && verifiedAt <= new Date())) {
+    missing.push('At least one official HTTPS source with a verification date.');
+  }
+  return missing;
 }
 
 export function contentKind(form: FormData) {

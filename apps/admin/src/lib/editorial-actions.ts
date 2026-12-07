@@ -3,8 +3,9 @@
 import {Prisma} from '@gsp/database';
 import {redirect, notFound} from 'next/navigation';
 import {database} from './database';
-import {createDraft, moveDraft, saveDraft, scope, setHomepageFeature} from './editorial';
-import {ValidationError, contentKind, dateField, field, parseDraft, uuidPattern} from './editorial-input';
+import {changeVisibility, createDraft, deleteUnpublishedDraft, moveDraft, saveDraft, scope, setHomepageFeature} from './editorial';
+import {FormValidationError, ValidationError, contentKind, dateField, editorValues, field, parseDraft, uuidPattern} from './editorial-input';
+import type {EditorState} from './content-fields';
 import {requireUser} from './session';
 
 function describe(error: unknown) {
@@ -21,18 +22,24 @@ function versionFrom(form: FormData) {
   return Number(value);
 }
 
-export async function createItem(form: FormData) {
+function editorError(error: unknown, state: EditorState, form: FormData): EditorState {
+  const errors = error instanceof FormValidationError ? error.errors : {_form: describe(error)};
+  return {attempt: state.attempt + 1, values: editorValues(form), errors};
+}
+
+export async function createItem(state: EditorState, form: FormData): Promise<EditorState> {
   const user = await requireUser();
   let id: string;
   try {
-    id = await createDraft(user, contentKind(form));
+    const kind = contentKind(form);
+    id = await createDraft(user, kind, parseDraft(form, kind));
   } catch (error) {
-    redirect(`/?error=${encodeURIComponent(describe(error))}`);
+    return editorError(error, state, form);
   }
-  redirect(`/content/${id}`);
+  redirect(`/content/${id}?saved=1`);
 }
 
-export async function saveItem(id: string, form: FormData) {
+export async function saveItem(id: string, state: EditorState, form: FormData): Promise<EditorState> {
   const user = await requireUser();
   if (!uuidPattern.test(id)) notFound();
   const record = await database().content.findFirst({
@@ -40,11 +47,39 @@ export async function saveItem(id: string, form: FormData) {
   });
   if (!record) notFound();
   try {
-    await saveDraft(user, id, versionFrom(form), parseDraft(form, record.kind));
+    await saveDraft(user, id, record.kind, versionFrom(form), parseDraft(form, record.kind));
   } catch (error) {
-    redirect(`/content/${id}?error=${encodeURIComponent(describe(error))}`);
+    return editorError(error, state, form);
   }
   redirect(`/content/${id}?saved=1`);
+}
+
+export async function removeDraft(id: string, form: FormData) {
+  const user = await requireUser();
+  if (!uuidPattern.test(id)) notFound();
+  try {
+    if (field(form, 'confirm-delete', 8) !== 'yes') throw new ValidationError('Confirm that you want to permanently delete this draft.');
+    await deleteUnpublishedDraft(user, id, versionFrom(form));
+  } catch (error) {
+    redirect(`/content/${id}?error=${encodeURIComponent(describe(error))}#delete-draft`);
+  }
+  redirect('/?deleted=1');
+}
+
+export async function setVisibility(id: string, destination: string, form: FormData) {
+  const user = await requireUser();
+  if (!uuidPattern.test(id)) notFound();
+  const [pathname, query] = destination.split('?');
+  const path = pathname === '/' ? '/' : `/content/${id}`;
+  const params = new URLSearchParams(path === '/' ? query : undefined);
+  try {
+    const action = field(form, 'visibility', 10);
+    await changeVisibility(user, id, versionFrom(form), action);
+    params.set('visibility', action === 'activate' ? 'active' : 'inactive');
+  } catch (error) {
+    params.set('error', describe(error));
+  }
+  redirect(`${path}?${params}`);
 }
 
 export async function changeStatus(id: string, form: FormData) {
