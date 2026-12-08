@@ -5,12 +5,14 @@ import {Noto_Sans_Gujarati, Noto_Serif_Gujarati, Source_Sans_3, Source_Serif_4} 
 import {notFound} from 'next/navigation';
 import {routing} from '@/i18n/routing';
 import {pageRobots, siteOrigin} from '@/content/seo';
+import {PublicAnalytics} from '@/components/public-analytics';
 import '../globals.css';
 
 const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap'});
 const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap'});
 const enBody = Source_Sans_3({subsets: ['latin'], variable: '--font-en-body', display: 'swap'});
 const enHeading = Source_Serif_4({subsets: ['latin'], variable: '--font-en-heading', display: 'swap'});
+const analyticsId = process.env.NEXT_PUBLIC_GA_ID?.trim();
 
 export function generateStaticParams() { return routing.locales.map((locale) => ({locale})); }
 
@@ -42,7 +44,10 @@ export default async function LocaleLayout({children, params}: {children: React.
       style={{'--font-body': isGu ? 'var(--font-gu-body)' : 'var(--font-en-body)', '--font-heading': isGu ? 'var(--font-gu-heading)' : 'var(--font-en-heading)'} as React.CSSProperties}
       suppressHydrationWarning
     >
-      <body><NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider></body>
+      <body>
+        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+        {analyticsId && /^G-[A-Z0-9]+$/.test(analyticsId) && <PublicAnalytics id={analyticsId} locale={locale}/>}
+      </body>
     </html>
   );
 }
