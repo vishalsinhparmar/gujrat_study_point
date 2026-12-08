@@ -1,4 +1,4 @@
-import {Instagram, Menu} from 'lucide-react';
+import {Facebook, Instagram, Menu} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
 import {BrandMark, Container} from '@gsp/ui';
 import {LanguageSwitcher} from './language-switcher';
@@ -7,6 +7,7 @@ import {publicCopy, instagramUrl, type Locale, type Section} from '@/content/pub
 import {catalogSectionPath, publishedPath} from '@/content/published-api';
 
 const navKeys = ['home', 'jobs', 'exams', 'study', 'gk', 'schemes', 'employees', 'results'] as const;
+const facebookUrl = 'https://www.facebook.com/people/gujrati-study-point/61595529175052/';
 
 export async function SiteHeader({locale, active, activeIsParent = false, fixture = true, translatedPaths}: {
   locale: Locale; active?: 'home' | Section; activeIsParent?: boolean; fixture?: boolean;
@@ -23,6 +24,10 @@ export async function SiteHeader({locale, active, activeIsParent = false, fixtur
       href={href} key={key}>{t(`nav.${key}`)}</a>;
   });
   const navigation = publicCopy[locale].labels.navigation;
+  const social = <>
+    <a className="icon-button" href={instagramUrl} target="_blank" rel="noreferrer" aria-label={t('actions.instagram')}><Instagram size={19}/></a>
+    <a className="icon-button" href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook"><Facebook size={19}/></a>
+  </>;
   return (
     <>
       <a className="skip-link" href="#main">{t('actions.skip')}</a>
@@ -36,12 +41,12 @@ export async function SiteHeader({locale, active, activeIsParent = false, fixtur
           <div className="edition"><div>{today}</div><div>{t('brand.independent')}</div></div>
           <div className="mast-actions">
             <SearchDialog action={fixture ? `/${locale}/search` : publishedPath(locale)}/>
-            <a className="icon-button" href={instagramUrl} target="_blank" rel="noreferrer" aria-label={t('actions.instagram')}><Instagram size={19}/></a>
+            <div className="desktop-social">{social}</div>
             <LanguageSwitcher translatedPaths={translatedPaths}/>
           </div>
         </Container>
         <nav className="desktop-nav" aria-label={navigation}><Container className="nav-row">{links}</Container></nav>
-        <div className="mobile-menu"><Container><details><summary><Menu size={19}/>{t('actions.menu')}</summary><nav className="mobile-nav-links" aria-label={navigation}>{links}<div className="mobile-languages"><LanguageSwitcher translatedPaths={translatedPaths}/></div></nav></details></Container></div>
+        <div className="mobile-menu"><Container><details><summary><Menu size={19}/>{t('actions.menu')}</summary><nav className="mobile-nav-links" aria-label={navigation}>{links}<div className="mobile-languages"><LanguageSwitcher translatedPaths={translatedPaths}/><div className="mobile-social">{social}</div></div></nav></details></Container></div>
       </header>
     </>
   );

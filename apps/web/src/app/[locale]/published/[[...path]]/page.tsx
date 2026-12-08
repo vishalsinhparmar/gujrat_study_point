@@ -7,6 +7,7 @@ import {SiteHeader} from '@/components/site-header';
 import {SiteFooter} from '@/components/site-footer';
 import {SharePage} from '@/components/share-page';
 import {JsonLd} from '@/components/json-ld';
+import {NewPost} from '@/components/new-post';
 import {routing} from '@/i18n/routing';
 import {publicCopy, sections, type Locale, type Section} from '@/content/public';
 import {catalogSectionPath, getPublished, isPublishedCatalogEnabled, kinds, listPublished, publishedPath, sectionForKind} from '@/content/published-api';
@@ -124,6 +125,7 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
             const section = sectionForKind(entry.kind);
             return <li key={`${entry.kind}/${entry.slug}`}>
               <p className="eyebrow">{copy.sections[section]}</p>
+              <NewPost publishedAt={entry.publishedAt} locale={locale} now={new Date()}/>
               <h2><a href={publishedPath(locale, section, entry.slug)}>{entry.title}</a></h2>
               <p>{entry.summary}</p>
             </li>;
@@ -149,6 +151,10 @@ export default async function PublishedPage({params, searchParams}: Props) {
   const detail = page.kind === 'detail' ? page.detail : undefined;
   const notification = officialUrl(detail?.recruitment?.notificationUrl);
   const application = detail?.recruitment?.status === 'open' ? officialUrl(detail.recruitment.applicationUrl) : undefined;
+  const sources = detail?.sources.flatMap((source) => {
+    const href = officialUrl(source.url);
+    return href ? [{...source, href, host: new URL(href).hostname}] : [];
+  }) ?? [];
   const origin = siteOrigin();
   const structured = origin && canIndex() && page.kind === 'detail' && detail?.recruitment?.status !== 'expired';
   const translatedPaths = page.kind === 'detail'
@@ -190,6 +196,7 @@ export default async function PublishedPage({params, searchParams}: Props) {
             {page.kind === 'detail' && <a href={catalogSectionPath(locale, page.section)}>{copy.sections[page.section]}</a>}
             <span aria-current="page">{title}</span>
           </nav>
+          {detail && <NewPost publishedAt={detail.publishedAt} locale={locale} now={new Date()}/>}
           <h1 className="public-title">{title}</h1>
           {detail ? (
             <article className="public-detail">
@@ -212,11 +219,12 @@ export default async function PublishedPage({params, searchParams}: Props) {
               {!!detail.tags.length && <ul aria-label={labels.tag} className="public-tags">
                 {detail.tags.map(({name, slug}) => <li key={slug}><a href={`${publishedPath(locale)}?${new URLSearchParams({tag: slug})}`}>{name}</a></li>)}
               </ul>}
-              {detail.sources.length > 0 && <section className="public-related">
+              {sources.length > 0 && <section className="public-related">
                 <h2>{labels.sources}</h2>
-                <ul>{detail.sources.filter((source) => source.url.startsWith('https://')).map((source) => <li key={source.url}>
-                  <a className="public-link" href={source.url}>{source.url}</a>
-                  <p>{labels.verifiedOn} <time dateTime={source.verifiedAt}>{date.format(new Date(source.verifiedAt))}</time></p>
+                <ul className="source-links">{sources.map((source, index) => <li key={source.url}>
+                  <a href={source.href} className="source-link"><span>{locale === 'gu' ? 'સત્તાવાર સંદર્ભ' : 'Official source'} {number.format(index + 1)}</span>
+                    <bdi>{source.host}</bdi></a>
+                  <p className="meta">{labels.verifiedOn} <time dateTime={source.verifiedAt}>{date.format(new Date(source.verifiedAt))}</time></p>
                 </li>)}</ul>
               </section>}
               <SharePage label={labels.share} copied={labels.copied} failed={labels.copyError}/>
