@@ -125,7 +125,7 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
             const section = sectionForKind(entry.kind);
             return <li key={`${entry.kind}/${entry.slug}`}>
               <p className="eyebrow">{copy.sections[section]}</p>
-              <NewPost publishedAt={entry.publishedAt} locale={locale}/>
+              <NewPost publishedAt={entry.publishedAt} locale={locale} now={new Date()}/>
               <h2><a href={publishedPath(locale, section, entry.slug)}>{entry.title}</a></h2>
               <p>{entry.summary}</p>
             </li>;
@@ -196,7 +196,7 @@ export default async function PublishedPage({params, searchParams}: Props) {
             {page.kind === 'detail' && <a href={catalogSectionPath(locale, page.section)}>{copy.sections[page.section]}</a>}
             <span aria-current="page">{title}</span>
           </nav>
-          {detail && <NewPost publishedAt={detail.publishedAt} locale={locale}/>}
+          {detail && <NewPost publishedAt={detail.publishedAt} locale={locale} now={new Date()}/>}
           <h1 className="public-title">{title}</h1>
           {detail ? (
             <article className="public-detail">
