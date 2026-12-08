@@ -1,6 +1,25 @@
 const sections = new Set(['jobs', 'exams', 'results', 'schemes', 'employees', 'articles', 'study', 'gk', 'current-affairs']);
 const information = new Set(['about', 'contact', 'privacy', 'terms', 'disclaimer', 'editorial', 'corrections', 'search']);
 
+export function analyticsId(environment: string | undefined, value: string | undefined) {
+  const id = value?.trim();
+  return environment === 'production' && id && /^G-[A-Z0-9]+$/.test(id) ? id : undefined;
+}
+export const publicAnalyticsId = analyticsId(process.env.NODE_ENV, process.env.NEXT_PUBLIC_GA_ID);
+
+export function createPageViews() {
+  let previous: string | null = null;
+  return {
+    reset() { previous = null; },
+    next(pathname: string) {
+      const path = pathname.split(/[?#]/, 1)[0].replace(/\/$/, '');
+      if (previous === path) return null;
+      previous = path;
+      return analyticsPage(path);
+    }
+  };
+}
+
 export function analyticsPage(pathname: string) {
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/$/, '');
   if (!path.startsWith('/')) return null;

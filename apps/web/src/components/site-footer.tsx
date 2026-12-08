@@ -2,6 +2,8 @@ import {BrandMark, Container} from '@gsp/ui';
 import {getTranslations} from 'next-intl/server';
 import {infoPages, publicCopy, type Locale} from '@/content/public';
 import {catalogSectionPath} from '@/content/published-api';
+import {publicAnalyticsId} from '@/content/analytics';
+import {AnalyticsPreferences} from './public-analytics';
 
 export async function SiteFooter({locale, fixture = true}: {locale: Locale; fixture?: boolean}) {
   const t = await getTranslations();
@@ -16,7 +18,7 @@ export async function SiteFooter({locale, fixture = true}: {locale: Locale; fixt
         )}</ul></div>
         <div><h3>{t('footer.policies')}</h3><ul className="footer-links">{infoPages.map((page) =>
           <li key={page}><a href={`/${locale}/${page}`}>{copy.info[page][0]}</a></li>
-        )}</ul></div>
+        )}{publicAnalyticsId && <li><AnalyticsPreferences/></li>}</ul></div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} {t('footer.copyright')}</span>{fixture && <span>{t('fixture.label')}</span>}</div>
     </Container></footer>

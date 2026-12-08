@@ -6,13 +6,13 @@ import {notFound} from 'next/navigation';
 import {routing} from '@/i18n/routing';
 import {pageRobots, siteOrigin} from '@/content/seo';
 import {PublicAnalytics} from '@/components/public-analytics';
+import {publicAnalyticsId} from '@/content/analytics';
 import '../globals.css';
 
 const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap'});
 const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap'});
 const enBody = Source_Sans_3({subsets: ['latin'], variable: '--font-en-body', display: 'swap'});
 const enHeading = Source_Serif_4({subsets: ['latin'], variable: '--font-en-heading', display: 'swap'});
-const analyticsId = process.env.NEXT_PUBLIC_GA_ID?.trim();
 
 export function generateStaticParams() { return routing.locales.map((locale) => ({locale})); }
 
@@ -45,8 +45,10 @@ export default async function LocaleLayout({children, params}: {children: React.
       suppressHydrationWarning
     >
       <body>
-        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
-        {analyticsId && /^G-[A-Z0-9]+$/.test(analyticsId) && <PublicAnalytics id={analyticsId} locale={locale}/>}
+        <NextIntlClientProvider messages={messages}>
+          {children}
+          {publicAnalyticsId && <PublicAnalytics id={publicAnalyticsId} locale={locale}/>}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

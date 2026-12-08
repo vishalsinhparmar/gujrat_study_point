@@ -1,4 +1,14 @@
 {
+  "analytics": {
+    "title": "Analytics preferences",
+    "description": "Allow Google Analytics to help us understand which parts of the site are useful.",
+    "privacy": "Privacy policy",
+    "accept": "Accept analytics",
+    "decline": "Decline analytics",
+    "allowed": "Analytics is currently allowed.",
+    "declined": "Analytics is currently declined.",
+    "close": "Close preferences"
+  },
   "meta": {"title": "Gujarati Study Point", "description": "An independent platform for useful educational information for Gujarati students and citizens."},
   "brand": {"name": "Gujarati Study Point", "tagline": "Knowledge • Education • Careers", "independent": "Independent educational platform — not an official government website"},
   "nav": {"home": "Home", "jobs": "Government Jobs", "exams": "Exam Updates", "study": "Study Materials", "gk": "General Knowledge", "schemes": "Government Schemes", "employees": "Employee Updates", "results": "Results"},
