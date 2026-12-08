@@ -26,6 +26,17 @@ button, input { font: inherit; }
 .brand-tagline { display: block; color: var(--color-muted); font-size: .78rem; letter-spacing: .04em; margin-top: 4px; }
 .edition { text-align: center; color: var(--color-muted); font-size: .86rem; line-height: 1.5; }
 .mast-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.desktop-social, .mobile-social { display: flex; align-items: center; gap: 6px; }
+.brand-mark-wrap { flex: 0 0 auto; }
+.brand-mark { width: 85%; height: auto; }
+.new-post { display: inline-block; vertical-align: middle; margin: 0 .4rem .45rem; padding: .12rem .55rem; border-radius: 999px; background: var(--color-red); color: white; font-size: .73rem; font-weight: 750; line-height: 1.5; }
+.public-detail, .public-title, .public-list, .public-breadcrumb, .public-prose { min-width: 0; overflow-wrap: anywhere; }
+.public-related .source-links { display: grid; gap: 10px; padding: 0; list-style: none; }
+.source-links li { min-width: 0; padding: 10px 14px; background: white; border: 1px solid var(--color-border); border-radius: 6px; }
+.source-links li + li { margin-top: 0; }
+.source-link { display: grid; min-height: 44px; align-content: center; gap: 2px; color: var(--color-red); font-weight: 700; overflow-wrap: anywhere; }
+.source-link bdi { color: var(--color-muted); font-size: .84rem; font-weight: 500; }
+.source-links p { margin: 5px 0 0; }
 .icon-button, .language-link { min-height: 42px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid transparent; background: transparent; color: var(--color-coffee); cursor: pointer; }
 .icon-button:hover, .language-link:hover { border-color: var(--color-border); background: white; }
 .language-switcher { display: flex; align-items: center; }
@@ -124,6 +135,7 @@ button, input { font: inherit; }
   .edition { display: none; }
   .desktop-nav { display: none; }
   .language-switcher { display: none; }
+  .desktop-social { display: none; }
   .mobile-menu { display: block; border-top: 1px solid var(--color-border); }
   .mobile-menu summary { list-style: none; cursor: pointer; padding: 12px 0; display: flex; align-items: center; gap: 8px; font-weight: 750; }
   .mobile-menu summary::-webkit-details-marker { display: none; }
@@ -145,7 +157,7 @@ button, input { font: inherit; }
   .prototype-banner { font-size: .75rem; }
   .masthead { min-height: 76px; gap: 8px; }
   .brand-mark-wrap { width: 40px; height: 40px; }
-  .brand-mark { width: 25px; }
+  .brand-mark { width: 85%; }
   .brand-name { font-size: 1.05rem; }
   .brand-tagline { font-size: .68rem; }
   .icon-button span { display: none; }
