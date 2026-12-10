@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {sourcedKinds} from '@gsp/database';
+import {mediaStorageMode, sourcedKinds} from '@gsp/database';
 import {EditorialBody, EditorialImage, editorialPresentation} from '@gsp/ui';
 import {ContentEditor} from '@/components/content-editor';
 import {VisibilityControl} from '@/components/visibility-control';
@@ -8,7 +8,7 @@ import {contentTypes, storedDetails, type EditorValues} from '@/lib/content-fiel
 import {editorOptions} from '@/lib/editor-options';
 import {database} from '@/lib/database';
 import {changeHomepageFeature, changeStatus, removeDraft, saveItem} from '@/lib/editorial-actions';
-import {deletableDraft, publicationHistory, scope, statusLabel, visibilityAction, workflow} from '@/lib/editorial';
+import {canEditContent, deletableDraft, publicationHistory, scope, statusLabel, visibilityAction, workflow} from '@/lib/editorial';
 import {reviewRequirements, uuidPattern} from '@/lib/editorial-input';
 import {requireUser} from '@/lib/session';
 
@@ -39,7 +39,7 @@ function inputTime(date?: Date | null) {
 
 export default async function EditItem({params, searchParams}: {
   params: Promise<{id: string}>;
-  searchParams: Promise<{error?: string; saved?: string; visibility?: string}>;
+  searchParams: Promise<{error?: string; saved?: string; visibility?: string; edit?: string; attachment?: string}>;
 }) {
   const user = await requireUser();
   const {id} = await params;
@@ -50,6 +50,7 @@ export default async function EditItem({params, searchParams}: {
       where: {id, ...scope(user)},
       include: {
         translations: true, sources: {orderBy: {url: 'asc'}}, recruitment: true, exam: true,
+        document: {select: {media: {select: {mimeType: true, sizeBytes: true}}}},
         categories: {include: {translations: {orderBy: {locale: 'desc'}}}},
         tags: {include: {translations: {orderBy: {locale: 'desc'}}}},
         revisions: {orderBy: {version: 'desc'}, take: 20, include: {actor: {select: {email: true}}}}
@@ -58,8 +59,9 @@ export default async function EditItem({params, searchParams}: {
     user.role === 'AUTHOR' ? null : db.homepageFeature.findUnique({where: {id: 1}, select: {contentId: true}})
   ]);
   if (!record) notFound();
-  const {saved, error, visibility} = await searchParams;
-  const editable = record.status === 'DRAFT';
+  const {saved, error, visibility, edit, attachment} = await searchParams;
+  const allowEdit = canEditContent(record.status, user.role);
+  const editable = allowEdit && (record.status === 'DRAFT' || edit === '1');
   const scheduled = record.status === 'PUBLISHED' && record.publishedAt && record.publishedAt > new Date();
   const profile = contentTypes[record.kind];
   const action = visibilityAction(record, user.role);
@@ -90,6 +92,7 @@ export default async function EditItem({params, searchParams}: {
     'application-url': record.recruitment?.applicationUrl ?? '',
     'exam-at': inputTime(record.exam?.examAt)
   };
+  if (scheduled) values['publication-time'] = inputTime(record.publishedAt);
   if (options) {
     for (const key of ['categories', 'tags'] as const) {
       values[key] = record[key].map(({translations}) =>
@@ -121,6 +124,7 @@ export default async function EditItem({params, searchParams}: {
       <div className="heading">
         <h1 lang={title?.locale}>{title?.title ?? 'Untitled draft'}</h1>
         <span className="badge">{statusLabel(record)}</span>
+        {allowEdit && !editable && <Link href={`/content/${id}?edit=1#editor`} className="button-link">{scheduled ? 'Edit scheduled content' : 'Edit published content'}</Link>}
         {previouslyPublished === 0 && <Link href="#delete-draft">Delete draft</Link>}
       </div>
       {record.publishedAt && <p className="muted">Publication time {format.format(record.publishedAt)} UTC</p>}
@@ -133,12 +137,36 @@ export default async function EditItem({params, searchParams}: {
         <p>{action === 'activate' ? 'Activate to restore this item at its existing website address.' : 'Deactivate to remove this item from the website. You can activate it again later.'}</p>
         <VisibilityControl id={id} version={record.editorVersion} action={action} destination={`/content/${id}`}/>
       </section>}
-      {options && <ContentEditor key={record.editorVersion} action={saveItem.bind(null, id)} kind={record.kind}
-        initialValues={values} options={options}/>}
+      {options && <section id="editor">
+        {record.status === 'PUBLISHED' && <p className="notice">{scheduled
+          ? 'You can update the content and the scheduled UTC publication time.'
+          : 'Saving changes updates the public page immediately. The existing publication date and URLs are kept.'}</p>}
+        <ContentEditor key={record.editorVersion} action={saveItem.bind(null, id)} kind={record.kind}
+          imageUploadUrl={mediaStorageMode() ? `/content/${id}/inline-image` : undefined}
+          initialValues={values} options={options} published={record.status === 'PUBLISHED'} scheduled={Boolean(scheduled)}/>
+      </section>}
       {missing.length > 0 && <section className="section">
         <h2>Required before publication</h2>
         <p className="muted">{editable ? 'Add these details and save the draft before submitting it for review.' : 'Return this item to draft to fill in these details.'}</p>
         <ul>{missing.map((entry) => <li key={entry}>{entry}</li>)}</ul>
+      </section>}
+      {(allowEdit || record.document) && <section id="attachments" className="section">
+        <h2>Attachment</h2>
+        {attachment === 'saved' && <p role="status">Attachment saved.</p>}
+        {attachment && attachment !== 'saved' && <p role="alert" className="notice error">
+          {attachment === 'size' ? 'Choose a file up to 8 MB.' :
+            attachment === 'invalid' ? 'Choose a valid PDF, JPEG, PNG or WebP file.' :
+            attachment === 'exists' ? 'This item already has an attachment.' :
+            attachment === 'changed' ? 'The item changed before the attachment could be saved. Reload and try again.' :
+            'File storage is unavailable.'}
+        </p>}
+        {record.document ? <p><a href={`/content/${id}/attachment`}>Open saved attachment</a>{' '}
+          <span className="muted">({record.document.media.mimeType}, {Math.ceil(record.document.media.sizeBytes / 1024)} KB)</span></p> :
+          mediaStorageMode() && allowEdit ? <form method="post" action={`/content/${id}/attachment`} encType="multipart/form-data" className="inline-form">
+            <input type="hidden" name="version" value={record.editorVersion}/>
+            <label>PDF or photo, up to 8 MB<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" required/></label>
+            <button type="submit">Upload attachment</button>
+          </form> : <p className="muted">File storage is unavailable.</p>}
       </section>}
       {!!record.translations.length && <section className="section">
         <h2>Private preview</h2>

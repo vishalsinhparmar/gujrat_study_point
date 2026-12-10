@@ -32,6 +32,7 @@ type Detail = Card & {
   tags: {name: string; slug: string}[];
   translations: {locale: Locale; slug: string}[];
   sources: {url: string; verifiedAt: string}[];
+  document?: {id: string; mimeType: string; sizeBytes: number} | null;
   exam?: {examAt: string | null} | null;
   recruitment: {
     vacancies: number | null;

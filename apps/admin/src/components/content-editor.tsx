@@ -1,6 +1,7 @@
 'use client';
 
 import {useActionState, useEffect, useRef, useState} from 'react';
+import {BodyEditor} from './body-editor';
 import type {ContentKind} from '@gsp/database';
 import {contentTypes, kindOptions, textFields, type EditorState, type EditorValues, type TaxonomyOption} from '@/lib/content-fields';
 
@@ -27,8 +28,9 @@ function Field({id, label, values, errors, rows, type = 'text', size = 250, hint
   </div>;
 }
 
-function Translation({locale, kind, values, errors}: {
+function Translation({locale, kind, values, errors, imageUploadUrl}: {
   locale: 'gu' | 'en'; kind: ContentKind; values: EditorValues; errors: EditorState['errors'];
+  imageUploadUrl?: string;
 }) {
   const slugId = `${locale}-slug`;
   const titleId = `${locale}-title`;
@@ -43,8 +45,10 @@ function Translation({locale, kind, values, errors}: {
     <legend>{locale === 'gu' ? 'Gujarati · ગુજરાતી' : 'English'}</legend>
     {textFields.map(({id, label, size, rows}) => {
       const key = `${locale}-${id}`;
+      if (id === 'body') return <BodyEditor key={id} locale={locale} value={values[key] ?? ''}
+        initialFormat={values[`${key}-format`] ?? ''} error={errors[key]} formatError={errors[`${key}-format`]} imageUploadUrl={imageUploadUrl}/>;
       if (id !== 'slug') return <Field key={id} id={key} label={label} values={values} errors={errors} size={size} rows={rows}
-        hint={id === 'body' ? 'Separate blocks with a blank line. Choose Markdown below for ## headings, **bold**, *italic*, ++underline++, lists, links, tables, and > notes. Put captioned images on a line of their own: ![Alt text](https://… "Caption").' : undefined} lang={locale}/>;
+        lang={locale}/>;
       return <div key={id} className="editor-field">
         <label htmlFor={slugId}>URL slug</label>
         <p className="muted editor-hint" id={`${slugId}-hint`}>Use words separated by hyphens. Keep published slugs stable when possible.</p>
@@ -57,8 +61,6 @@ function Translation({locale, kind, values, errors}: {
         {errors[slugId] && <p className="field-error" id={`${slugId}-error`}>{errors[slugId]}</p>}
       </div>;
     })}
-    <Field id={`${locale}-body-format`} label="Body format" options={['Plain text', 'Markdown']}
-      values={values} errors={errors} hint="An empty selection uses plain text. Existing articles keep their saved format."/>
     {kind !== 'ARTICLE' && <Field id={`${locale}-byline`} label="Public byline" values={values} errors={errors} lang={locale}/>}
     <Field id={`${locale}-cover-url`} label="Featured image URL" type="url" size={2048} values={values} errors={errors}/>
     <Field id={`${locale}-cover-alt`} label="Featured image alternative text" values={values} errors={errors} lang={locale}/>
@@ -93,8 +95,9 @@ function Picker({id, label, options, values, error}: {
   </fieldset>;
 }
 
-function FormFields({initialKind, allowKind, values, errors, options}: {
+function FormFields({initialKind, allowKind, values, errors, options, imageUploadUrl}: {
   initialKind: ContentKind; allowKind: boolean; values: EditorValues; errors: EditorState['errors'];
+  imageUploadUrl?: string;
   options: {categories: TaxonomyOption[]; tags: TaxonomyOption[]};
 }) {
   const [kind, setKind] = useState(kindOptions.find((value) => value === values.kind) ?? initialKind);
@@ -117,8 +120,8 @@ function FormFields({initialKind, allowKind, values, errors, options}: {
       <p className="muted editor-hint">The content type determines the public section and available fields. Categories and tags are optional labels.</p>
     </div> : <input type="hidden" name="kind" value={kind}/>}
     <div className="translation-grid">
-      <Translation locale="gu" kind={kind} values={values} errors={errors}/>
-      <Translation locale="en" kind={kind} values={values} errors={errors}/>
+      <Translation locale="gu" kind={kind} values={values} errors={errors} imageUploadUrl={imageUploadUrl}/>
+      <Translation locale="en" kind={kind} values={values} errors={errors} imageUploadUrl={imageUploadUrl}/>
     </div>
     {(contentTypes[kind].shared.length > 0 || kind === 'JOB' || kind === 'EXAM') && <fieldset key={kind}>
       <legend>{contentTypes[kind].label} details</legend>
@@ -153,9 +156,10 @@ function FormFields({initialKind, allowKind, values, errors, options}: {
   </>;
 }
 
-export function ContentEditor({action, kind, initialValues = {}, options, creating = false}: {
+export function ContentEditor({action, kind, initialValues = {}, options, creating = false, published = false, scheduled = false, imageUploadUrl}: {
   action: (state: EditorState, data: FormData) => Promise<EditorState>;
   kind: ContentKind; initialValues?: EditorValues; creating?: boolean;
+  published?: boolean; scheduled?: boolean; imageUploadUrl?: string;
   options: {categories: TaxonomyOption[]; tags: TaxonomyOption[]};
 }) {
   const [state, submit, pending] = useActionState(action, initialState);
@@ -172,7 +176,9 @@ export function ContentEditor({action, kind, initialValues = {}, options, creati
     </div>}
     <p className="muted editor-hint">Complete the title, slug, summary and body in at least one language to save a draft. The second translation can be added later.</p>
     <input type="hidden" name="version" value={values.version ?? ''}/>
-    <FormFields key={state.attempt} initialKind={kind} allowKind={creating} values={values} errors={state.errors} options={options}/>
-    <button type="submit" disabled={pending}>{pending ? 'Saving…' : creating ? 'Create draft' : 'Save draft'}</button>
+    {scheduled && <Field id="publication-time" label="Scheduled publication time (UTC)" type="datetime-local" values={values} errors={state.errors}/>}
+    <FormFields key={state.attempt} initialKind={kind} allowKind={creating} values={values} errors={state.errors} options={options} imageUploadUrl={imageUploadUrl}/>
+    <button type="submit" disabled={pending}>{pending ? 'Saving…' : creating ? 'Create draft' :
+      scheduled ? 'Save scheduled changes' : published ? 'Update public article' : 'Save draft'}</button>
   </form>;
 }

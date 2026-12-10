@@ -66,7 +66,7 @@ const transitions = {
   reopen: {status: 'DRAFT', audit: 'REOPENED'}
 } as const satisfies Record<string, {status: ContentStatus; audit: EditorialAction}>;
 
-async function logRevision(tx: Prisma.TransactionClient, id: string, actorId: string, action: EditorialAction) {
+export async function logRevision(tx: Prisma.TransactionClient, id: string, actorId: string, action: EditorialAction) {
   const record = await tx.content.findUniqueOrThrow({
     where: {id},
     select: {
@@ -76,7 +76,8 @@ async function logRevision(tx: Prisma.TransactionClient, id: string, actorId: st
       recruitment: true, exam: true,
       categories: {select: {id: true, translations: true}},
       tags: {select: {id: true, translations: true}},
-      homepageFeature: {select: {id: true}}
+      homepageFeature: {select: {id: true}},
+      document: {select: {mediaId: true}}
     }
   });
   const {editorVersion, ...snapshot} = record;
@@ -138,14 +139,42 @@ async function writeDraft(tx: Prisma.TransactionClient, id: string, kind: Return
     if (!draft.examAt) await tx.examDetails.deleteMany({where: {contentId: id}});
 }
 
-export async function saveDraft(actor: Actor, id: string, kind: ReturnType<typeof contentKind>, version: number, draft: Draft) {
+export function canEditContent(status: ContentStatus, role: AdminRole) {
+  return status === 'DRAFT' || (status === 'PUBLISHED' && role !== 'AUTHOR');
+}
+
+export async function saveDraft(actor: Actor, id: string, kind: ReturnType<typeof contentKind>, version: number, draft: Draft, schedule?: Date | null) {
   await database().$transaction(async (tx) => {
+    const where = {id, kind, ...scope(actor), editorVersion: version};
+    const include = {translations: true, sources: true, recruitment: true} as const;
+    const current = await tx.content.findFirst({where, include});
+    if (!current) throw new ValidationError('A newer version is saved. Copy your changes before reloading.');
+    if (!canEditContent(current.status, actor.role)) throw new ValidationError('Your role cannot edit this item in its current status.');
+    const now = new Date();
+    const sameTime = schedule && current.publishedAt?.toISOString().slice(0, 16) === schedule.toISOString().slice(0, 16);
+    if (schedule && !sameTime && (current.status !== 'PUBLISHED' || !current.publishedAt || current.publishedAt <= now || schedule <= now)) {
+      throw new FormValidationError({'publication-time': 'Choose a future UTC time for an item that is still scheduled.'});
+    }
+    if (current.status === 'PUBLISHED') {
+      for (const previous of current.translations) {
+        if (!draft.translations.some(({locale, slug}) => locale === previous.locale && slug === previous.slug)) {
+          throw new FormValidationError({[`${previous.locale}-slug`]: 'Keep the existing language and URL slug for published or scheduled content.'});
+        }
+      }
+    }
     const updated = await tx.content.updateMany({
-      where: {id, kind, ...scope(actor), editorVersion: version, status: 'DRAFT'},
-      data: {editorVersion: {increment: 1}}
+      where: {...where, status: current.status},
+      data: {editorVersion: {increment: 1}, ...(schedule && !sameTime && {publishedAt: schedule})}
     });
     if (!updated.count) throw new ValidationError('A newer version is saved. Copy your changes before reloading the draft.');
     await writeDraft(tx, id, kind, draft);
+    if (current.status === 'PUBLISHED') {
+      const saved = await tx.content.findUniqueOrThrow({where: {id}, include});
+      const needsSource = sourcedKinds.includes(kind);
+      const previous = new Set(reviewRequirements(current, needsSource));
+      const removed = reviewRequirements(saved, needsSource).filter((requirement) => !previous.has(requirement));
+      if (removed.length) throw new ValidationError(`Restore these publication requirements before saving: ${removed.join(' ')}`);
+    }
     await logRevision(tx, id, actor.id, 'SAVED');
   });
 }

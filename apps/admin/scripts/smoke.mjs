@@ -181,11 +181,22 @@ try {
   await expectRedirect(await submit(path, 'Schedule publication', {
     'schedule-at': new Date(Date.now() + 24 * 3600_000).toISOString().slice(0, 16)
   }, editor), /saved=1$/);
+  const later = new Date(Date.now() + 48 * 3600_000).toISOString().slice(0, 16);
+  await expectRedirect(await submit(`${path}?edit=1`, 'Save scheduled changes', {...draft, ...source, 'publication-time': later}, editor), /saved=1$/);
+  const scheduledRecord = await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}});
+  assert.equal(scheduledRecord.publishedAt.toISOString().slice(0, 16), later);
   await publicStatus('JOB', slug, 404);
   await expectRedirect(await submit(path, 'Archive', {action: 'archive'}, editor), /saved=1$/);
   await expectRedirect(await submit(path, 'Reopen as draft', {action: 'reopen'}, editor), /saved=1$/);
   await expectRedirect(await submit(path, 'Submit for review', {action: 'submit'}, author), /saved=1$/);
   await expectRedirect(await submit(path, 'Publish now', {action: 'publish'}, editor), /saved=1$/);
+  await publicStatus('JOB', slug, 200);
+  const publishedRecord = await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}});
+  const onlineEdit = await submit(`${path}?edit=1`, 'Update public article', {...draft, ...source,
+    'en-body': `${draft['en-body']}\n\nUpdated after publication.`}, editor);
+  await expectRedirect(onlineEdit, /saved=1$/);
+  const updatedRecord = await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}});
+  assert.deepEqual(updatedRecord.publishedAt, publishedRecord.publishedAt);
   await publicStatus('JOB', slug, 200);
   const english = await globalThis.fetch(`${api}/api/v1/content/en/JOB/${slug}-en`);
   assert.equal(english.status, 200);

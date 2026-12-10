@@ -47,7 +47,14 @@ export async function saveItem(id: string, state: EditorState, form: FormData): 
   });
   if (!record) notFound();
   try {
-    await saveDraft(user, id, record.kind, versionFrom(form), parseDraft(form, record.kind));
+    let schedule: Date | null;
+    try {
+      schedule = dateField(field(form, 'publication-time', 16), 'publication time', true);
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      throw new FormValidationError({'publication-time': error.message});
+    }
+    await saveDraft(user, id, record.kind, versionFrom(form), parseDraft(form, record.kind), schedule);
   } catch (error) {
     return editorError(error, state, form);
   }

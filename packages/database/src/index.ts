@@ -4,6 +4,7 @@ import {PrismaClient} from './generated/client';
 export {AdminRole, EditorialAction, ContentStatus, ContentKind, Locale, Prisma, PrismaClient} from './generated/client';
 export {hashPassword, verifyPassword, normalizeEmail} from './admin-password';
 export {publicContent, sourcedKinds} from './public-content';
+export {inlineMediaKey, maxMediaBytes, mediaStorageMode, mediaType, readMedia, removeMedia, storeMedia} from './media-storage';
 
 export function createDatabase(connectionString: string) {
   const adapter = new PrismaPg({

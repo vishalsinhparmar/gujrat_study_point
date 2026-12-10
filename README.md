@@ -37,6 +37,18 @@ The app loads the Google tag only after opt-in. It sends one page view per pathn
 
 Verify in a clean browser after deploying. Decline and confirm no Google tag request. Allow and check GA4 Realtime or the browser Network panel for a single `page_view` on entry and on each pathname change. Test both languages and confirm that search and query-only filter changes send no search terms or extra page views. Withdraw via **Analytics preferences** and verify that subsequent navigation sends no further page views.
 
+## CMS attachments
+
+The CMS accepts one PDF, JPEG, PNG, or WebP attachment per entry, up to 8 MiB. Published pages display the photo or show a PDF download in Gujarati and English. Draft and scheduled attachments are available to authorized CMS users.
+
+To place photos within the text, save a draft, open **Body → Image**, then enter a description and either insert an HTTPS address or choose a JPEG, PNG, or WebP file up to 8 MiB. Select **Upload and insert image**, then save your text changes. Uploaded photos stay private until the article is public and its saved body references them. Body images and the separate attachment slot can be used together.
+
+For local development, set `MEDIA_LOCAL_DIR` to the same absolute directory in `apps/admin/.env.local` and `apps/api/.env`. Choose a directory outside the applications' public folders, then restart the Admin and API.
+
+Use the checked-in templates for [Admin](apps/admin/.env.example), [API](apps/api/.env.example), and [Web](apps/web/.env.example). Keep actual connection strings and bucket credentials in ignored local env files or in Railway service variables.
+
+On Railway, connect a private Storage Bucket to the Admin and API with service reference variables. Set `MEDIA_S3_ENDPOINT`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, and `MEDIA_S3_REGION` from that bucket. The web service uses its existing `CONTENT_API_ORIGIN`. The API checks publication before issuing a signed URL that expires after 60 seconds.
+
 ## Brand asset note
 
 The clean source logo was not present in the supplied workspace. The prototype uses a provisional open-book SVG based on the visual reference. Replace it with the approved original asset before production.

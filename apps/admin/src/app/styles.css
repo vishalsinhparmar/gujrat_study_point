@@ -56,6 +56,10 @@ fieldset:disabled :is(input, textarea) { background: #f1eee7; }
 .button-link { display: inline-flex; align-items: center; min-height: 44px; padding: .5rem .85rem; border-radius: 4px; color: white; background: var(--color-red); font-weight: 650; text-decoration: none; }
 .button-link:hover { background: var(--color-coffee); }
 .editor-field { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.formatting-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+.formatting-bar button { padding: .3rem .55rem; }
+.formatting-panel { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.formatting-panel label { flex: 1 1 10rem; min-width: 0; }
 .editor-hint, .field-error { margin: 0; font-size: .925rem; }
 .field-error { color: var(--color-red); }
 [aria-invalid="true"] { border: 2px solid var(--color-red); }

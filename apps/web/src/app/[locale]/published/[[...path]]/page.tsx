@@ -238,6 +238,17 @@ export default async function PublishedPage({params, searchParams}: Props) {
               </ul>}
               <EditorialBody paragraphs={detail.paragraphs} markdown={presentation.markdown}
                 tocLabel={gu ? 'આ લેખમાં' : 'In this article'} tableLabel={gu ? 'સ્ક્રોલ કરી શકાય તેવું કોષ્ટક' : 'Scrollable table'}/>
+              {detail.document?.id && <section className="public-related">
+                <h2>{gu ? 'જોડાણ' : 'Attachment'}</h2>
+                {detail.document.mimeType.startsWith('image/') ? (
+                  // The same-origin media route checks publication before serving the original image.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/${locale}/media/${detail.document.id}`} alt={gu ? 'આ લેખ સાથે જોડાયેલ ફોટો' : 'Photo attached to this article'}
+                    loading="lazy" decoding="async" style={{maxWidth: '100%', height: 'auto'}}/>
+                ) : detail.document.mimeType === 'application/pdf' && (
+                  <a href={`/${locale}/media/${detail.document.id}`}>{gu ? 'PDF ડાઉનલોડ કરો' : 'Download PDF'}</a>
+                )}
+              </section>}
               {!!detail.categories.length && <ul aria-label={labels.category} className="public-tags">
                 {detail.categories.map(({name, slug}) => <li key={slug}><a href={`${publishedPath(locale)}?${new URLSearchParams({topic: slug})}`}>{name}</a></li>)}
               </ul>}

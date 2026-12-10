@@ -3,7 +3,7 @@ import type {Prisma} from '@gsp/database';
 import {VisibilityControl} from '@/components/visibility-control';
 import {database} from '@/lib/database';
 import {contentTypes, kindOptions} from '@/lib/content-fields';
-import {deletableDraft, publicationHistory, scope, statusLabel, visibilityAction} from '@/lib/editorial';
+import {canEditContent, deletableDraft, publicationHistory, scope, statusLabel, visibilityAction} from '@/lib/editorial';
 import {requireUser} from '@/lib/session';
 
 const pageSize = 25;
@@ -74,6 +74,8 @@ export default async function Desk({searchParams}: {searchParams: Promise<Record
           <div className="row-actions">
             <span className="badge">{statusLabel(record, now)}</span>
             {record.status === 'DRAFT' && <Link href={itemPath}>Edit draft</Link>}
+            {record.status === 'PUBLISHED' && canEditContent(record.status, user.role) &&
+              <Link href={`${itemPath}?edit=1#editor`}>{statusLabel(record, now) === 'Scheduled' ? 'Edit scheduled' : 'Edit published'}</Link>}
             {deletableDraft(record) && record._count.revisions === 0 && <Link href={`${itemPath}#delete-draft`}>Delete draft</Link>}
             {action && <VisibilityControl id={record.id} version={record.editorVersion} action={action} destination={link(page)}/>}
           </div>

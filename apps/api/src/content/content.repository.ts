@@ -1,4 +1,4 @@
-import {ContentKind, Locale, Prisma, publicContent} from '@gsp/database';
+import {ContentKind, inlineMediaKey, Locale, maxMediaBytes, Prisma, publicContent} from '@gsp/database';
 import {Injectable} from '@nestjs/common';
 import {DatabaseService} from '../database.module';
 import {DetailParams, ListQuery} from './content.dto';
@@ -15,6 +15,30 @@ const newestFirst: Prisma.ContentTranslationOrderByWithRelationInput[] = [
 @Injectable()
 export class ContentRepository {
   constructor(private readonly database: DatabaseService) {}
+
+  async attachment(id: string) {
+    const asset = await this.database.client.mediaAsset.findFirst({
+      where: {id, sizeBytes: {lte: maxMediaBytes}},
+      select: {storageKey: true, mimeType: true}
+    });
+    const owner = asset?.storageKey.match(inlineMediaKey)?.[1];
+    if (asset && owner) {
+      const content = await this.database.client.content.findFirst({
+        where: {id: owner, ...publicContent(new Date())},
+        select: {translations: {select: {paragraphs: true}}}
+      });
+      const reference = `(/media/${id}`;
+      return content?.translations.some(({paragraphs}) => paragraphs.some((body) => body.includes(reference + ')') ||
+        body.includes(reference + ' "'))) ? asset : null;
+    }
+    if (!asset) return null;
+    return this.database.client.mediaAsset.findFirst({
+      where: {id, sizeBytes: {lte: maxMediaBytes}, documents: {some: {content: {
+        ...publicContent(new Date()), translations: {some: {}}
+      }}}},
+      select: {storageKey: true, mimeType: true}
+    });
+  }
 
   async homepage(locale: Locale) {
     const db = this.database.client;
@@ -110,7 +134,7 @@ export class ContentRepository {
           },
           recruitment: {select: {vacancies: true, opensAt: true, deadline: true, notificationUrl: true, applicationUrl: true}},
           exam: {select: {examAt: true}},
-          document: {select: {media: {select: {mimeType: true, sizeBytes: true}}}},
+          document: {select: {media: {select: {id: true, mimeType: true, sizeBytes: true}}}},
           tags: {select: {translations: {where: {locale}, select: {name: true, slug: true}}}},
           categories: {select: {translations: {where: {locale}, select: {name: true, slug: true}}}}
         }}

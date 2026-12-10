@@ -1,4 +1,5 @@
-import {Controller, Get, Module, Param, Query} from '@nestjs/common';
+import {readMedia} from '@gsp/database';
+import {Controller, Get, Header, Module, NotFoundException, Param, ParseUUIDPipe, Query, Res} from '@nestjs/common';
 import {ApiBadRequestResponse, ApiNotFoundResponse, ApiTags} from '@nestjs/swagger';
 import {DatabaseModule} from '../database.module';
 import {DetailParams, ListQuery, LocaleParams} from './content.dto';
@@ -33,9 +34,34 @@ class ContentController {
   }
 }
 
+@Controller({path: 'media', version: '1'})
+class MediaController {
+  constructor(private readonly repository: ContentRepository) {}
+
+  @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async attachment(@Param('id', ParseUUIDPipe) id: string, @Res() response: MediaResponse) {
+    const media = await this.repository.attachment(id);
+    if (!media) throw new NotFoundException();
+    const file = await readMedia(media.storageKey, media.mimeType).catch(() => null);
+    if (!file) throw new NotFoundException();
+    if (file.location) return response.redirect(302, file.location);
+    response.setHeader('Content-Type', media.mimeType);
+    if (media.mimeType === 'application/pdf') response.setHeader('Content-Disposition', 'attachment; filename="document.pdf"');
+    response.send(file.bytes!);
+  }
+}
+
+type MediaResponse = {
+  redirect(status: number, location: string): void;
+  setHeader(name: string, value: string): void;
+  send(body: Buffer): void;
+};
+
 @Module({
   imports: [DatabaseModule],
-  controllers: [ContentController],
+  controllers: [ContentController, MediaController],
   providers: [ContentRepository, ContentService]
 })
 export class ContentModule {}

@@ -10,6 +10,12 @@ export function editorialUrl(value: string, externalOnly = false) {
   return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
 }
 
+export const inlineImagePath = /^\/media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function imageUrl(value: string) {
+  return inlineImagePath.test(value) ? value : editorialUrl(value, true);
+}
+
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -72,7 +78,7 @@ function editorialStructure(tocLabel?: string) {
 }
 
 export function EditorialImage({src, alt, caption}: {src: string; alt: string; caption?: string}) {
-  const safe = editorialUrl(src, true);
+  const safe = imageUrl(src);
   if (!safe || !alt.trim()) return null;
   return <figure className="editorial-image">
     {/* CMS images use arbitrary HTTPS origins. Browser loading avoids a server-side image fetch. */}
@@ -87,7 +93,7 @@ export function EditorialBody({paragraphs, markdown, tocLabel, tableLabel = 'Scr
 }) {
   return <div className="editorial-body">
     {markdown ? <Markdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[editorialStructure, tocLabel]]}
-      urlTransform={(url, key) => editorialUrl(url, key === 'src') ?? ''}
+      urlTransform={(url, key) => (key === 'src' ? imageUrl(url) : editorialUrl(url)) ?? ''}
       components={{
         a: ({href, children}) => href ? <a href={href} rel={href.startsWith('https://') ? 'noopener noreferrer' : undefined}>{children}</a> : <>{children}</>,
         p: ({children, node}) => {
