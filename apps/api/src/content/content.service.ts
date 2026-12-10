@@ -9,6 +9,19 @@ function card<T extends {content: {publishedAt: Date | null; updatedAt: Date}}>(
   return {...translation, ...content};
 }
 
+function homepageCard<T extends Parameters<typeof card>[0] & {details?: unknown}>({details, ...entry}: T) {
+  void details;
+  return card(entry);
+}
+
+function featuredCard(row: Parameters<typeof card>[0] & {details?: unknown}) {
+  const {details, ...entry} = row;
+  const presentation = typeof details === 'object' && details && 'presentation' in details ? details.presentation : undefined;
+  if (!presentation || typeof presentation !== 'object') return card(entry);
+  const {image, alt, caption} = presentation as Record<string, unknown>;
+  return {...card(entry), details: {presentation: {image, alt, caption}}};
+}
+
 @Injectable()
 export class ContentService {
   constructor(private readonly repository: ContentRepository) {}
@@ -24,11 +37,11 @@ export class ContentService {
   async homepage(locale: Locale) {
     const {lead, latest, sections} = await this.repository.homepage(locale);
     return {data: {
-      lead: lead ? card(lead) : null,
-      latest: latest.map(card),
+      lead: lead ? featuredCard(lead) : null,
+      latest: latest.map(homepageCard),
       sections: {
-        jobs: sections.jobs.map(card), study: sections.study.map(card),
-        schemes: sections.schemes.map(card), employees: sections.employees.map(card)
+        jobs: sections.jobs.map(homepageCard), study: sections.study.map(homepageCard),
+        schemes: sections.schemes.map(homepageCard), employees: sections.employees.map(homepageCard)
       }
     }};
   }

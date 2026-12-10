@@ -14,13 +14,16 @@ export const kinds = {
 } as const satisfies Record<Section, string>;
 
 type Kind = typeof kinds[Section];
-type Card = {
+export type PublishedCard = {
   kind: Kind;
   slug: string;
   title: string;
   summary: string;
   publishedAt: string;
+  updatedAt?: string;
+  details?: unknown;
 };
+type Card = PublishedCard;
 type Detail = Card & {
   seoTitle: string | null;
   seoDescription: string | null;
@@ -29,6 +32,7 @@ type Detail = Card & {
   tags: {name: string; slug: string}[];
   translations: {locale: Locale; slug: string}[];
   sources: {url: string; verifiedAt: string}[];
+  exam?: {examAt: string | null} | null;
   recruitment: {
     vacancies: number | null;
     deadline: string | null;

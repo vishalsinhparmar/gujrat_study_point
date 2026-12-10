@@ -86,15 +86,22 @@ export function parseDraft(form: FormData, kind: ContentKind) {
       return value ? [[spec.id, value]] : [];
     }));
     if (!Object.values(values).some(Boolean) && !Object.keys(localized).length) return [];
+    const bodyFormat = read(`${locale}-body-format`, 'Body format', 20) || 'Plain text';
+    if (bodyFormat !== 'Plain text' && bodyFormat !== 'Markdown') errors[`${locale}-body-format`] = 'Select Plain text or Markdown.';
+    const image = checked(`${locale}-cover-url`, () => httpsUrl(read(`${locale}-cover-url`, 'Featured image URL', 2048)));
+    const alt = read(`${locale}-cover-alt`, 'Image alternative text', 250);
+    const caption = read(`${locale}-cover-caption`, 'Image caption', 250);
+    const byline = read(`${locale}-byline`, 'Public byline', 250);
+    if (image && !alt) errors[`${locale}-cover-alt`] = 'Describe the featured image for readers who cannot see it.';
     for (const id of ['title', 'slug', 'summary', 'body']) {
       if (!values[id]) errors[`${locale}-${id}`] ??= `Enter the ${languageLabels[locale]} ${id === 'slug' ? 'URL slug' : id}.`;
     }
     if (values.slug && !slugPattern.test(values.slug)) errors[`${locale}-slug`] = 'Use letters or numbers separated by single hyphens.';
     return [{
       locale, title: values.title, slug: values.slug, summary: values.summary,
-      paragraphs: values.body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
+      paragraphs: bodyFormat === 'Markdown' ? [values.body] : values.body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
       seoTitle: values['seo-title'] || null, seoDescription: values['seo-description'] || null,
-      details: {editorial: {shared, localized}}
+      details: {editorial: {shared, localized}, presentation: {bodyFormat, image, alt, caption, byline}}
     }];
   });
   if (!translations.length) {
@@ -104,12 +111,14 @@ export function parseDraft(form: FormData, kind: ContentKind) {
   }
 
   const urls = new Set<string>();
+  const sourceTitles: Record<string, string> = {};
   const sources = Array.from({length: 10}, (_, index) => index).flatMap((index) => {
     const urlKey = `source-${index}-url`;
     const dateKey = `source-${index}-date`;
     const link = read(urlKey, 'Official source URL', 2048);
     const day = read(dateKey, 'Verification date', 10);
-    if (!link && !day) return [];
+    const title = read(`source-${index}-title`, 'Source title', 250);
+    if (!link && !day && !title) return [];
     const url = checked(urlKey, () => httpsUrl(link));
     const verifiedAt = checked(dateKey, () => dateField(day, 'verification date'));
     if (!url) errors[urlKey] ??= 'Enter the official HTTPS source URL.';
@@ -117,6 +126,7 @@ export function parseDraft(form: FormData, kind: ContentKind) {
     if (!url || !verifiedAt || errors[dateKey]) return [];
     if (urls.has(url)) errors[urlKey] = 'This official source is already listed.';
     urls.add(url);
+    if (title) sourceTitles[url] = title;
     return [{url, verifiedAt}];
   });
 
@@ -144,7 +154,10 @@ export function parseDraft(form: FormData, kind: ContentKind) {
   const categories = taxonomy('categories');
   const tags = taxonomy('tags');
   if (Object.keys(errors).length) throw new FormValidationError(errors);
-  return {translations, sources, recruitment, examAt, categories, tags};
+  return {translations: translations.map((entry) => ({
+    ...entry,
+    details: {...entry.details, presentation: {...entry.details.presentation, sourceTitles}}
+  })), sources, recruitment, examAt, categories, tags};
 }
 
 export function reviewRequirements(record: {

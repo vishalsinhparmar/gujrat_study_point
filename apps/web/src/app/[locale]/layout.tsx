@@ -8,6 +8,7 @@ import {pageRobots, siteOrigin} from '@/content/seo';
 import {PublicAnalytics} from '@/components/public-analytics';
 import {publicAnalyticsId} from '@/content/analytics';
 import '../globals.css';
+import '@gsp/ui/editorial.css';
 
 const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap'});
 const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap'});

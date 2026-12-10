@@ -22,14 +22,14 @@ export class ContentRepository {
     const where = {locale, content: visible};
     const recent = (take: number, kind?: ContentKind) => db.contentTranslation.findMany({
       where: {...where, kind},
-      select: cardFields,
+      select: {...cardFields, details: true},
       orderBy: newestFirst,
       take
     });
     const [pinned, recentEntries, jobs, study, schemes, employees] = await db.$transaction([
       db.contentTranslation.findFirst({
         where: {locale, content: {...visible, homepageFeature: {is: {id: 1}}}},
-        select: cardFields
+        select: {...cardFields, details: true}
       }),
       recent(6),
       recent(3, ContentKind.JOB),

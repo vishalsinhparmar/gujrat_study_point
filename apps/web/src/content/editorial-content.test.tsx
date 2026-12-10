@@ -1,0 +1,37 @@
+import {renderToStaticMarkup} from 'react-dom/server';
+import {describe, expect, it} from 'vitest';
+import {EditorialBody, editorialUrl} from '@gsp/ui';
+
+describe('CMS editorial rendering', () => {
+  it('preserves the literal text and boundaries of legacy paragraphs', () => {
+    const html = renderToStaticMarkup(<EditorialBody paragraphs={['## Existing line', '**Existing text**']}/>);
+    expect(html).toContain('<p>## Existing line</p><p>**Existing text**</p>');
+  });
+
+  it('renders Markdown with heading IDs, contents, tables, notes, and captioned images', () => {
+    const html = renderToStaticMarkup(<EditorialBody markdown tocLabel="In this article" paragraphs={[
+      '## Introduction', 'A word '.repeat(200), '### Details',
+      '**bold** *italic* ++underlined++', '- First\n- Second', '> **Note:** Verify the date.',
+      '| Name | Date |\n| --- | --- |\n| Item | Today |', '#### Resources',
+      '![A book](https://example.org/image.png "An open book")'
+    ]}/>);
+    expect(html).toContain('aria-label="In this article"');
+    expect(html).toContain('href="#article-section-3"');
+    expect(html).toContain('<u>underlined</u>');
+    expect(html).toContain('<table>');
+    expect(html).toContain('<blockquote');
+    expect(html).toContain('<figcaption>An open book</figcaption>');
+  });
+
+  it('blocks raw HTML, unsafe URLs, and browser-dependent external links', () => {
+    const html = renderToStaticMarkup(<EditorialBody markdown paragraphs={[
+      '<script>alert(1)</script>',
+      '[Unsafe](javascript:alert%281%29) [Local](/gu) [Official](https://example.org)'
+    ]}/>);
+    expect(html).not.toMatch(/<script|javascript:/);
+    expect(html).toContain('href="/gu"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(editorialUrl('//example.org')).toBeUndefined();
+    expect(editorialUrl('https://user:secret@example.org')).toBeUndefined();
+  });
+});

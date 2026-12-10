@@ -44,7 +44,7 @@ function Translation({locale, kind, values, errors}: {
     {textFields.map(({id, label, size, rows}) => {
       const key = `${locale}-${id}`;
       if (id !== 'slug') return <Field key={id} id={key} label={label} values={values} errors={errors} size={size} rows={rows}
-        hint={id === 'body' ? 'Separate paragraphs with a blank line.' : undefined} lang={locale}/>;
+        hint={id === 'body' ? 'Separate blocks with a blank line. Choose Markdown below for ## headings, **bold**, *italic*, ++underline++, lists, links, tables, and > notes. Put captioned images on a line of their own: ![Alt text](https://… "Caption").' : undefined} lang={locale}/>;
       return <div key={id} className="editor-field">
         <label htmlFor={slugId}>URL slug</label>
         <p className="muted editor-hint" id={`${slugId}-hint`}>Use words separated by hyphens. Keep published slugs stable when possible.</p>
@@ -57,6 +57,12 @@ function Translation({locale, kind, values, errors}: {
         {errors[slugId] && <p className="field-error" id={`${slugId}-error`}>{errors[slugId]}</p>}
       </div>;
     })}
+    <Field id={`${locale}-body-format`} label="Body format" options={['Plain text', 'Markdown']}
+      values={values} errors={errors} hint="An empty selection uses plain text. Existing articles keep their saved format."/>
+    {kind !== 'ARTICLE' && <Field id={`${locale}-byline`} label="Public byline" values={values} errors={errors} lang={locale}/>}
+    <Field id={`${locale}-cover-url`} label="Featured image URL" type="url" size={2048} values={values} errors={errors}/>
+    <Field id={`${locale}-cover-alt`} label="Featured image alternative text" values={values} errors={errors} lang={locale}/>
+    <Field id={`${locale}-cover-caption`} label="Featured image caption" values={values} errors={errors} lang={locale}/>
     {contentTypes[kind].localized.map((spec) => <Field key={spec.id} id={`${locale}-detail-${spec.id}`}
       label={spec.label} values={values} errors={errors} lang={locale} size={spec.type === 'textarea' ? 1500 : 250}
       rows={spec.type === 'textarea' ? 3 : undefined} hint={spec.required ? 'Required before review.' : undefined}/>)}
@@ -140,6 +146,7 @@ function FormFields({initialKind, allowKind, values, errors, options}: {
       {sourceRows.map((index) => <div className="editor-source" key={index}>
         <Field id={`source-${index}-url`} label={`Official source ${index + 1} URL`} type="url" size={2048} values={values} errors={errors}/>
         <Field id={`source-${index}-date`} label="Verified on (UTC)" type="date" values={values} errors={errors}/>
+        <Field id={`source-${index}-title`} label="Public source title (optional)" values={values} errors={errors}/>
       </div>)}
       {sourceRows.length < 10 && <button className="secondary" type="button" onClick={addSource}>Add another source</button>}
     </fieldset>

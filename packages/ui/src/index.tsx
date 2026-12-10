@@ -30,3 +30,4 @@ export function BrandMark({className = ''}: {className?: string}) {
     </svg>
   );
 }
+export {EditorialBody, EditorialImage, editorialPresentation, editorialUrl, readingMinutes} from './editorial-content';

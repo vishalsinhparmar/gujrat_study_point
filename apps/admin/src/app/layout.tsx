@@ -1,6 +1,7 @@
 import type {Metadata} from 'next';
 import {connection} from 'next/server';
 import './styles.css';
+import '@gsp/ui/editorial.css';
 
 export const metadata: Metadata = {
   title: 'Editorial desk | Gujarati Study Point',

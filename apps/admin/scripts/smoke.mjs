@@ -111,12 +111,17 @@ try {
   assert.equal(await db.content.count({where: {authorId: users[0].id}}), 0);
   const draft = {
     'gu-title': 'કસોટી પ્રકાશન', 'gu-slug': slug, 'gu-summary': 'કસોટી માટે', 'gu-body': 'આ એક કસોટી છે.',
-    'en-title': 'CMS integration fixture', 'en-slug': `${slug}-en`, 'en-summary': 'Verification only.', 'en-body': 'Test content.',
+    'en-title': 'CMS integration fixture', 'en-slug': `${slug}-en`, 'en-summary': 'Verification only.',
+    'en-body-format': 'Markdown', 'en-body': '## Test section\n\n**Formatted content**\n\n| Name | Date |\n| --- | --- |\n| Example | Today |',
+    'en-cover-url': 'https://example.invalid/cover.png', 'en-cover-alt': 'Test cover', 'en-cover-caption': 'Test caption',
     'gu-detail-department': 'પરીક્ષણ વિભાગ', 'gu-detail-position': 'કસોટી પદ', 'gu-detail-qualification': 'કસોટી લાયકાત',
     'en-detail-department': 'Test department', 'en-detail-position': 'Test position', 'en-detail-qualification': 'Test qualification',
     vacancies: '3', deadline: '2030-01-01T18:00'
   };
   const path = (await expectRedirect(await submit(jobForm, 'Create draft', {...draft, kind: 'JOB'}, author), /^\/content\/.+\?saved=1$/)).split('?')[0];
+  const privatePreview = await (await fetchPage(path, author)).text();
+  assert.ok(privatePreview.includes('<strong>Formatted content</strong>'));
+  assert.ok(privatePreview.includes('<figcaption>Test caption</figcaption>'));
   const guOnlySlug = `${slug}-gu-only`;
   const articleDraft = {kind: 'ARTICLE', 'gu-title': 'ફક્ત ગુજરાતી કસોટી', 'gu-slug': guOnlySlug,
     'gu-summary': 'ઉદાહરણ', 'gu-body': 'ચકાસણી.'};
@@ -168,7 +173,7 @@ try {
   await publicStatus('JOB', slug, 404);
   assert.ok((await (await fetchPage(path, author)).text()).includes('At least one official HTTPS source'));
   await expectRedirect(await submit(path, 'Submit for review', {action: 'submit'}, author), /error=/);
-  const source = {'source-0-url': 'https://example.invalid/cms-test-only', 'source-0-date': '2025-01-01',
+  const source = {'source-0-url': 'https://example.invalid/cms-test-only', 'source-0-date': '2025-01-01', 'source-0-title': 'Official test bulletin',
     categories: categorySlug, tags: tagSlug};
   await expectRedirect(await submit(path, 'Save draft', {...draft, ...source}, author), /saved=1$/);
   await expectRedirect(await submit(path, 'Save draft', {...draft, ...source}, author), /saved=1$/);
@@ -187,6 +192,8 @@ try {
   const detail = (await english.json()).data;
   assert.equal(detail.recruitment.vacancies, 3);
   assert.equal(detail.details.editorial.localized.position, 'Test position');
+  assert.equal(detail.details.presentation.bodyFormat, 'Markdown');
+  assert.equal(detail.details.presentation.sourceTitles['https://example.invalid/cms-test-only'], 'Official test bulletin');
   assert.deepEqual(detail.categories, [{name: 'Career guidance', slug: categorySlug}]);
   assert.deepEqual(detail.tags, [{name: 'Practice', slug: tagSlug}]);
   const taxonomyFilter = await globalThis.fetch(`${api}/api/v1/content/en?category=${categorySlug}&tag=${tagSlug}`);
@@ -224,7 +231,11 @@ try {
     assert.equal(legacy.headers.get('location'), '/en/published?category=jobs');
     const article = await globalThis.fetch(`${web}/en/published/jobs/${slug}-en`);
     assert.equal(article.status, 200);
-    assert.ok((await article.text()).includes(`href="/en/published?topic=${categorySlug}"`));
+    const articleHtml = await article.text();
+    assert.ok(articleHtml.includes(`href="/en/published?topic=${categorySlug}"`));
+    for (const markup of ['<strong>Formatted content</strong>', '<table>', '<figcaption>Test caption</figcaption>', 'Official test bulletin', 'Test position']) {
+      assert.ok(articleHtml.includes(markup), `Public detail shows ${markup}`);
+    }
     const collection = await globalThis.fetch(`${web}/en/published?topic=${categorySlug}&tag=${tagSlug}`);
     assert.equal(collection.status, 200);
     assert.ok((await collection.text()).includes(`href="/en/published/jobs/${slug}-en"`));

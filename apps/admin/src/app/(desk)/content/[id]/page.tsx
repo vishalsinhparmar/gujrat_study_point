@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {sourcedKinds} from '@gsp/database';
+import {EditorialBody, EditorialImage, editorialPresentation} from '@gsp/ui';
 import {ContentEditor} from '@/components/content-editor';
 import {VisibilityControl} from '@/components/visibility-control';
 import {contentTypes, storedDetails, type EditorValues} from '@/lib/content-fields';
@@ -65,6 +66,7 @@ export default async function EditItem({params, searchParams}: {
   const canFeature = Boolean(home && record.status === 'PUBLISHED' && record.publishedAt && !scheduled);
 
   const shared = storedDetails(record.translations[0]?.details).shared;
+  const {sourceTitles} = editorialPresentation(record.translations[0]?.details);
   const values: EditorValues = {
     version: String(record.editorVersion),
     vacancies: String(record.recruitment?.vacancies ?? ''),
@@ -83,11 +85,16 @@ export default async function EditItem({params, searchParams}: {
     record.sources.slice(0, 10).forEach(({url, verifiedAt}, index) => {
       values[`source-${index}-url`] = url;
       values[`source-${index}-date`] = verifiedAt.toISOString().slice(0, 10);
+      const sourceTitle = sourceTitles[url];
+      if (typeof sourceTitle === 'string') values[`source-${index}-title`] = sourceTitle;
     });
     for (const [key, value] of Object.entries(shared)) values[`detail-${key}`] = value;
     for (const item of record.translations) {
       const localized = storedDetails(item.details).localized;
+      const presentation = editorialPresentation(item.details);
       const fields = {title: item.title, slug: item.slug, summary: item.summary, body: item.paragraphs.join('\n\n'),
+        'body-format': presentation.markdown ? 'Markdown' : 'Plain text',
+        'cover-url': presentation.image ?? '', 'cover-alt': presentation.alt, 'cover-caption': presentation.caption, byline: presentation.byline,
         'seo-title': item.seoTitle ?? '', 'seo-description': item.seoDescription ?? ''};
       for (const [key, value] of Object.entries(fields)) values[`${item.locale}-${key}`] = value;
       for (const [key, value] of Object.entries(localized)) values[`${item.locale}-detail-${key}`] = value;
@@ -130,7 +137,13 @@ export default async function EditItem({params, searchParams}: {
                 return value ? <div key={spec.id}><dt>{spec.label}</dt><dd>{value}</dd></div> : null;
               })}
             </dl>}
-            {item.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+            {(() => {
+              const presentation = editorialPresentation(item.details);
+              return <>
+                {presentation.image && <EditorialImage src={presentation.image} alt={presentation.alt} caption={presentation.caption}/>}
+                <EditorialBody paragraphs={item.paragraphs} markdown={presentation.markdown} tocLabel="In this article"/>
+              </>;
+            })()}
           </article>)}
         </div>
       </section>}

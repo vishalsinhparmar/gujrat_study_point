@@ -2,15 +2,17 @@ import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
 import {hasLocale} from 'next-intl';
 import {setRequestLocale} from 'next-intl/server';
-import {Container, StatusBadge} from '@gsp/ui';
+import {Container, EditorialBody, EditorialImage, editorialPresentation, readingMinutes, StatusBadge} from '@gsp/ui';
 import {SiteHeader} from '@/components/site-header';
 import {SiteFooter} from '@/components/site-footer';
 import {SharePage} from '@/components/share-page';
 import {JsonLd} from '@/components/json-ld';
 import {NewPost} from '@/components/new-post';
+import {publicationDate, PublishedCard} from '@/components/published-card';
+import {publishedEditorial, PublishedFacts} from '@/components/published-facts';
 import {routing} from '@/i18n/routing';
 import {publicCopy, sections, type Locale, type Section} from '@/content/public';
-import {catalogSectionPath, getPublished, isPublishedCatalogEnabled, kinds, listPublished, publishedPath, sectionForKind} from '@/content/published-api';
+import {catalogSectionPath, getPublished, isPublishedCatalogEnabled, kinds, listPublished, publishedPath} from '@/content/published-api';
 import {canIndex, pageRobots, shareMetadata, siteOrigin} from '@/content/seo';
 
 type Query = Record<string, string | string[] | undefined>;
@@ -104,6 +106,7 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
   }
 
   const {limit, total} = results.pagination;
+  const now = new Date();
   return (
     <>
       <form action={path} className="public-filters">
@@ -121,15 +124,7 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
       </form>
       {results.data.length ? (
         <ul className="public-list">
-          {results.data.map((entry) => {
-            const section = sectionForKind(entry.kind);
-            return <li key={`${entry.kind}/${entry.slug}`}>
-              <p className="eyebrow">{copy.sections[section]}</p>
-              <NewPost publishedAt={entry.publishedAt} locale={locale} now={new Date()}/>
-              <h2><a href={publishedPath(locale, section, entry.slug)}>{entry.title}</a></h2>
-              <p>{entry.summary}</p>
-            </li>;
-          })}
+          {results.data.map((entry) => <PublishedCard key={`${entry.kind}/${entry.slug}`} entry={entry} locale={locale} now={now}/>)}
         </ul>
       ) : <p className="public-empty">{labels.empty}</p>}
       {(page > 1 || page * limit < total) && (
@@ -149,6 +144,22 @@ export default async function PublishedPage({params, searchParams}: Props) {
   const {locale, copy, title} = page;
   const {labels} = copy;
   const detail = page.kind === 'detail' ? page.detail : undefined;
+  const presentation = editorialPresentation(detail?.details);
+  const editorial = publishedEditorial(detail?.details);
+  const byline = presentation.byline || (typeof editorial.byline === 'string' ? editorial.byline : '');
+  const minutes = detail ? readingMinutes(detail.paragraphs) : undefined;
+  const date = publicationDate(locale);
+  const now = new Date();
+  const gu = locale === 'gu';
+  const publishedDate = detail?.publishedAt ? date.format(new Date(detail.publishedAt)) : '';
+  const updatedDate = detail?.updatedAt && Date.parse(detail.updatedAt) > Date.parse(detail.publishedAt)
+    ? date.format(new Date(detail.updatedAt)) : '';
+  const relatedQuery = detail ? new URLSearchParams({limit: '5',
+    ...(detail.categories[0] ? {category: detail.categories[0].slug} :
+      detail.tags[0] ? {tag: detail.tags[0].slug} : {kind: detail.kind})}) : null;
+  const related = detail && relatedQuery
+    ? (await listPublished(locale, relatedQuery).catch(() => null))?.data
+      .filter((item) => item.slug !== detail.slug || item.kind !== detail.kind).slice(0, 3) ?? [] : [];
   const notification = officialUrl(detail?.recruitment?.notificationUrl);
   const application = detail?.recruitment?.status === 'open' ? officialUrl(detail.recruitment.applicationUrl) : undefined;
   const sources = detail?.sources.flatMap((source) => {
@@ -160,7 +171,6 @@ export default async function PublishedPage({params, searchParams}: Props) {
   const translatedPaths = page.kind === 'detail'
     ? {gu: page.languages.gu ?? publishedPath('gu'), en: page.languages.en ?? publishedPath('en')}
     : undefined;
-  const date = new Intl.DateTimeFormat(locale === 'gu' ? 'gu-IN' : 'en-IN', {dateStyle: 'medium', timeZone: 'Asia/Kolkata'});
   const number = new Intl.NumberFormat(locale === 'gu' ? 'gu-IN-u-nu-gujr' : 'en-IN');
   return (
     <>
@@ -183,6 +193,7 @@ export default async function PublishedPage({params, searchParams}: Props) {
             headline: page.detail.title,
             description: page.detail.summary,
             datePublished: page.detail.publishedAt,
+            ...(updatedDate ? {dateModified: page.detail.updatedAt} : {}),
             inLanguage: locale,
             mainEntityOfPage: new URL(publishedPath(locale, page.section, page.slug), origin).href,
             publisher: {'@id': new URL('/#organization', origin).href}
@@ -196,23 +207,37 @@ export default async function PublishedPage({params, searchParams}: Props) {
             {page.kind === 'detail' && <a href={catalogSectionPath(locale, page.section)}>{copy.sections[page.section]}</a>}
             <span aria-current="page">{title}</span>
           </nav>
-          {detail && <NewPost publishedAt={detail.publishedAt} locale={locale} now={new Date()}/>}
+          {detail && page.section && <div className="story-kicker">
+            <a className="eyebrow" href={catalogSectionPath(locale, page.section)}>{copy.sections[page.section]}</a>
+            <NewPost publishedAt={detail.publishedAt} locale={locale} now={now}/>
+          </div>}
           <h1 className="public-title">{title}</h1>
           {detail ? (
             <article className="public-detail">
-              <p className="summary">{detail.summary}</p>
-              <p className="meta">{labels.publishedOn} <time dateTime={detail.publishedAt}>{date.format(new Date(detail.publishedAt))}</time></p>
+              <header className="article-intro">
+                <p className="summary">{detail.summary}</p>
+                <ul className="article-metadata meta">
+                  {byline && <li>{byline}</li>}
+                  <li>{labels.publishedOn} <time dateTime={detail.publishedAt}>{publishedDate}</time></li>
+                  {updatedDate && updatedDate !== publishedDate && <li>{gu ? 'અપડેટ' : 'Updated'} <time dateTime={detail.updatedAt}>{updatedDate}</time></li>}
+                  {minutes && <li>{number.format(minutes)} {gu ? 'મિનિટનું વાંચન' : 'min read'}</li>}
+                </ul>
+              </header>
+              {presentation.image && <EditorialImage src={presentation.image} alt={presentation.alt} caption={presentation.caption}/>}
               {detail.translations.length < 2 && <p className="public-empty">{labels.missingTranslation}</p>}
               {detail.recruitment && <dl className="detail-facts">
                 {detail.recruitment.vacancies !== null && <div><dt>{labels.vacancies}</dt><dd>{number.format(detail.recruitment.vacancies)}</dd></div>}
                 {detail.recruitment.deadline && <div><dt>{labels.deadline}</dt><dd><time dateTime={detail.recruitment.deadline}>{date.format(new Date(detail.recruitment.deadline))}</time></dd></div>}
                 <div><dt>{labels.status}</dt><dd><StatusBadge tone={detail.recruitment.status === 'open' ? 'open' : 'neutral'}>{labels.recruitmentStatus[detail.recruitment.status]}</StatusBadge></dd></div>
               </dl>}
+              {detail.exam?.examAt && <dl className="detail-facts"><div><dt>{gu ? 'પરીક્ષાની તારીખ' : 'Exam date'}</dt><dd><time dateTime={detail.exam.examAt}>{date.format(new Date(detail.exam.examAt))}</time></dd></div></dl>}
+              <PublishedFacts details={detail.details} locale={locale}/>
               {(notification || application) && <ul className="public-tags">
-                {notification && <li><a href={notification}>{labels.officialNotice}</a></li>}
-                {application && <li><a href={application}>{labels.officialApplication}</a></li>}
+                {notification && <li><a href={notification} rel="noopener noreferrer">{labels.officialNotice}</a></li>}
+                {application && <li><a href={application} rel="noopener noreferrer">{labels.officialApplication}</a></li>}
               </ul>}
-              <div className="public-prose">{detail.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
+              <EditorialBody paragraphs={detail.paragraphs} markdown={presentation.markdown}
+                tocLabel={gu ? 'આ લેખમાં' : 'In this article'} tableLabel={gu ? 'સ્ક્રોલ કરી શકાય તેવું કોષ્ટક' : 'Scrollable table'}/>
               {!!detail.categories.length && <ul aria-label={labels.category} className="public-tags">
                 {detail.categories.map(({name, slug}) => <li key={slug}><a href={`${publishedPath(locale)}?${new URLSearchParams({topic: slug})}`}>{name}</a></li>)}
               </ul>}
@@ -222,12 +247,22 @@ export default async function PublishedPage({params, searchParams}: Props) {
               {sources.length > 0 && <section className="public-related">
                 <h2>{labels.sources}</h2>
                 <ul className="source-links">{sources.map((source, index) => <li key={source.url}>
-                  <a href={source.href} className="source-link"><span>{locale === 'gu' ? 'સત્તાવાર સંદર્ભ' : 'Official source'} {number.format(index + 1)}</span>
+                  <a href={source.href} rel="noopener noreferrer" className="source-link"><span>{
+                    typeof presentation.sourceTitles[source.url] === 'string' ? String(presentation.sourceTitles[source.url]) :
+                      source.href === notification ? labels.officialNotice : source.href === application ? labels.officialApplication :
+                        `${gu ? 'સત્તાવાર સંદર્ભ' : 'Official source'} ${number.format(index + 1)}`
+                  }</span>
                     <bdi>{source.host}</bdi></a>
                   <p className="meta">{labels.verifiedOn} <time dateTime={source.verifiedAt}>{date.format(new Date(source.verifiedAt))}</time></p>
                 </li>)}</ul>
               </section>}
               <SharePage label={labels.share} copied={labels.copied} failed={labels.copyError}/>
+              {!!related.length && <section className="public-related">
+                <h2>{gu ? 'સંબંધિત વાંચન' : 'Related reading'}</h2>
+                <ul className="editorial-cards">{related.map((entry) =>
+                  <PublishedCard key={`${entry.kind}/${entry.slug}`} entry={entry} locale={locale} now={now} level={3} compact/>
+                )}</ul>
+              </section>}
             </article>
           ) : <Catalog locale={locale} query={query} section={page.section}/>}
         </Container>

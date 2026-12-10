@@ -2,6 +2,7 @@ import type {NextConfig} from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
+  transpilePackages: ['@gsp/ui'],
   serverExternalPackages: ['@gsp/database'],
   async headers() {
     return [{
