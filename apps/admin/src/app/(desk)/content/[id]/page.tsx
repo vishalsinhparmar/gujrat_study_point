@@ -13,6 +13,17 @@ import {reviewRequirements, uuidPattern} from '@/lib/editorial-input';
 import {requireUser} from '@/lib/session';
 
 const format = new Intl.DateTimeFormat('en-IN', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'});
+const publicSections = {
+  JOB: 'jobs', EXAM: 'exams', RESULT: 'results', SCHEME: 'schemes', EMPLOYEE: 'employees',
+  ARTICLE: 'articles', STUDY: 'study', GK: 'gk', CURRENT_AFFAIRS: 'current-affairs'
+} as const;
+
+function publicOrigin() {
+  const value = process.env.PUBLIC_SITE_ORIGIN ?? (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : '');
+  if (!URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : undefined;
+}
 const actions: Record<string, string> = {
   submit: 'Submit for review',
   return: 'Return to draft',
@@ -62,6 +73,9 @@ export default async function EditItem({params, searchParams}: {
     }) : null
   ]);
   const title = record.translations.find((item) => item.locale === 'gu') ?? record.translations[0];
+  const website = record.status === 'PUBLISHED' && record.publishedAt && !scheduled &&
+    (!sourcedKinds.includes(record.kind) || record.sources.some(({url, verifiedAt}) => url.startsWith('https://') && verifiedAt <= new Date()))
+    ? publicOrigin() : undefined;
   const featured = home?.contentId === id;
   const canFeature = Boolean(home && record.status === 'PUBLISHED' && record.publishedAt && !scheduled);
 
@@ -128,8 +142,11 @@ export default async function EditItem({params, searchParams}: {
       </section>}
       {!!record.translations.length && <section className="section">
         <h2>Private preview</h2>
+        {website && <p className="muted">Open the public article to see the website layout.</p>}
         <div className="translation-grid">
           {record.translations.map((item) => <article className="preview" key={item.locale} lang={item.locale}>
+            {website && <a href={`${website}/${item.locale}/published/${publicSections[record.kind]}/${encodeURIComponent(item.slug)}`}
+              target="_blank" rel="noopener noreferrer">{item.locale === 'gu' ? 'વેબસાઇટ પર ખોલો' : 'Open on website'}</a>}
             <h3>{item.title}</h3><p className="muted">{item.summary}</p>
             {profile.localized.some(({id}) => storedDetails(item.details).localized[id]) && <dl className="editor-facts">
               {profile.localized.map((spec) => {
