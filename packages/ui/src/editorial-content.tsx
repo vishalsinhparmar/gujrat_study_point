@@ -91,7 +91,7 @@ export function EditorialImage({src, alt, caption}: {src: string; alt: string; c
 export function EditorialBody({paragraphs, markdown, tocLabel, tableLabel = 'Scrollable table'}: {
   paragraphs: string[]; markdown?: boolean; tocLabel?: string; tableLabel?: string;
 }) {
-  return <div className="editorial-body">
+  return <div className={markdown ? 'editorial-body editorial-body-markdown' : 'editorial-body'}>
     {markdown ? <Markdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[editorialStructure, tocLabel]]}
       urlTransform={(url, key) => (key === 'src' ? imageUrl(url) : editorialUrl(url)) ?? ''}
       components={{

@@ -5,7 +5,16 @@ import {EditorialBody, editorialUrl} from '@gsp/ui';
 describe('CMS editorial rendering', () => {
   it('preserves the literal text and boundaries of legacy paragraphs', () => {
     const html = renderToStaticMarkup(<EditorialBody paragraphs={['## Existing line', '**Existing text**']}/>);
+    expect(html).not.toContain('editorial-body-markdown');
     expect(html).toContain('<p>## Existing line</p><p>**Existing text**</p>');
+  });
+
+  it('uses Markdown spacing for loose numbered lists copied from documents', () => {
+    const html = renderToStaticMarkup(<EditorialBody markdown paragraphs={[
+      '## પાત્રતા\n\n1. પ્રથમ શરત.\n\n2. બીજી શરત.'
+    ]}/>);
+    expect(html).toContain('editorial-body-markdown');
+    expect(html).toMatch(/<ol>\s*<li>\s*<p>પ્રથમ શરત\.<\/p>/);
   });
 
   it('renders Markdown with heading IDs, contents, tables, notes, and captioned images', () => {
