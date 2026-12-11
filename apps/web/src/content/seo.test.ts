@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import {canIndex, serializeJsonLd, siteOrigin} from './seo';
+import {describe, expect, it, vi} from 'vitest';
+import {canIndex, serializeJsonLd, shareMetadata, siteOrigin} from './seo';
 
 describe('public indexing', () => {
   const env = {SITE_ORIGIN: 'https://study.example.test', CONTENT_API_ORIGIN: 'http://127.0.0.1:4000'};
@@ -23,5 +23,19 @@ describe('public indexing', () => {
     const serialized = serializeJsonLd(data);
     expect(serialized).not.toContain('<');
     expect(JSON.parse(serialized)).toEqual(data);
+  });
+
+  it('uses the canonical origin and a real cover or the brand social image', () => {
+    vi.stubEnv('SITE_ORIGIN', 'https://study.example.test');
+    try {
+      const cover = {url: 'https://images.example.test/article.png', alt: 'Article cover'};
+      const article = shareMetadata('/gu/published/articles/article', 'Title', 'Description', 'gu', cover);
+      expect(article.openGraph?.url?.toString()).toBe('https://study.example.test/gu/published/articles/article');
+      expect(article.openGraph?.images).toEqual([cover]);
+      const homepage = shareMetadata('/en', 'Title', 'Description', 'en');
+      expect(homepage.openGraph?.images).toEqual([expect.objectContaining({url: new URL('https://study.example.test/social-image.png')})]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

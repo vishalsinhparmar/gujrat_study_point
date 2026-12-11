@@ -1,4 +1,5 @@
 import type {Metadata} from 'next';
+import {Suspense} from 'react';
 import {notFound} from 'next/navigation';
 import {hasLocale} from 'next-intl';
 import {setRequestLocale} from 'next-intl/server';
@@ -14,6 +15,7 @@ import {routing} from '@/i18n/routing';
 import {publicCopy, sections, type Locale, type Section} from '@/content/public';
 import {catalogSectionPath, getPublished, isPublishedCatalogEnabled, kinds, listPublished, publishedPath} from '@/content/published-api';
 import {canIndex, pageRobots, shareMetadata, siteOrigin} from '@/content/seo';
+import {ContentSkeleton} from '@/components/content-skeleton';
 
 type Query = Record<string, string | string[] | undefined>;
 type Props = {
@@ -47,14 +49,19 @@ export async function generateMetadata({params, searchParams}: Props): Promise<M
   if (page.kind === 'detail') {
     const {detail, locale, section, slug, languages} = page;
     const canonical = publishedPath(locale, section, slug);
-    const title = detail.seoTitle || detail.title;
-    const description = detail.seoDescription || detail.summary;
+    const title = detail.seoTitle?.trim() || detail.title;
+    const description = detail.seoDescription?.trim() || detail.summary;
+    const cover = editorialPresentation(detail.details);
+    const share = shareMetadata(canonical, title, description, locale, cover.image && cover.alt
+      ? {url: cover.image, alt: cover.alt} : undefined);
     return {
       title,
       description,
       robots: pageRobots(detail.recruitment?.status !== 'expired'),
       alternates: {canonical, languages},
-      ...shareMetadata(canonical, title, description, locale)
+      ...share,
+      ...(share.openGraph && {openGraph: {...share.openGraph, type: 'article',
+        publishedTime: detail.publishedAt, modifiedTime: detail.updatedAt}})
     };
   }
   const filtered = ['q', 'category', 'tag', 'topic', 'page'].some((key) => Boolean(query[key]));
@@ -93,8 +100,11 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
   if (section) apiQuery.set('kind', kinds[section]);
   if (tag) apiQuery.set('tag', tag);
   if (topic) apiQuery.set('category', topic);
-  const results = await listPublished(locale, apiQuery);
-  if (!results) notFound();
+  const results = await listPublished(locale, apiQuery).catch(() => null);
+  if (!results) return <div className="public-empty">
+    <p>{labels.contentUnavailable}</p>
+    <a href={pageLink(page)} className="public-link">{locale === 'gu' ? 'ફરી પ્રયાસ કરો' : 'Try again'}</a>
+  </div>;
 
   function pageLink(next: number) {
     const params = new URLSearchParams({page: String(next)});
@@ -126,7 +136,9 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
         <ul className="public-list">
           {results.data.map((entry) => <PublishedCard key={`${entry.kind}/${entry.slug}`} entry={entry} locale={locale} now={now}/>)}
         </ul>
-      ) : <p className="public-empty">{labels.empty}</p>}
+      ) : <div className="public-empty"><p>{labels.empty}</p>
+        {q && <a className="public-link" href={path}>{labels.clear}</a>}
+      </div>}
       {(page > 1 || page * limit < total) && (
         <nav className="public-pagination" aria-label={labels.pages}>
           {page > 1 && <a href={pageLink(page - 1)} rel="prev">{labels.previous}</a>}
@@ -135,6 +147,20 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
       )}
     </>
   );
+}
+
+async function RelatedReading({locale, query, slug, kind, now}: {
+  locale: Locale; query: URLSearchParams; slug: string; kind: string; now: Date;
+}) {
+  const related = (await listPublished(locale, query).catch(() => null))?.data
+    .filter((item) => item.slug !== slug || item.kind !== kind).slice(0, 3) ?? [];
+  if (!related.length) return null;
+  return <section className="public-related">
+    <h2>{locale === 'gu' ? 'સંબંધિત વાંચન' : 'Related reading'}</h2>
+    <ul className="editorial-cards">{related.map((entry) =>
+      <PublishedCard key={`${entry.kind}/${entry.slug}`} entry={entry} locale={locale} now={now} level={3} compact/>
+    )}</ul>
+  </section>;
 }
 
 export default async function PublishedPage({params, searchParams}: Props) {
@@ -157,9 +183,6 @@ export default async function PublishedPage({params, searchParams}: Props) {
   const relatedQuery = detail ? new URLSearchParams({limit: '5',
     ...(detail.categories[0] ? {category: detail.categories[0].slug} :
       detail.tags[0] ? {tag: detail.tags[0].slug} : {kind: detail.kind})}) : null;
-  const related = detail && relatedQuery
-    ? (await listPublished(locale, relatedQuery).catch(() => null))?.data
-      .filter((item) => item.slug !== detail.slug || item.kind !== detail.kind).slice(0, 3) ?? [] : [];
   const notification = officialUrl(detail?.recruitment?.notificationUrl);
   const application = detail?.recruitment?.status === 'open' ? officialUrl(detail.recruitment.applicationUrl) : undefined;
   const sources = detail?.sources.flatMap((source) => {
@@ -244,7 +267,7 @@ export default async function PublishedPage({params, searchParams}: Props) {
                   // The same-origin media route checks publication before serving the original image.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`/${locale}/media/${detail.document.id}`} alt={gu ? 'આ લેખ સાથે જોડાયેલ ફોટો' : 'Photo attached to this article'}
-                    loading="lazy" decoding="async" style={{maxWidth: '100%', height: 'auto'}}/>
+                    className="public-attachment-image" loading="lazy" decoding="async"/>
                 ) : detail.document.mimeType === 'application/pdf' && (
                   <a href={`/${locale}/media/${detail.document.id}`}>{gu ? 'PDF ડાઉનલોડ કરો' : 'Download PDF'}</a>
                 )}
@@ -268,14 +291,13 @@ export default async function PublishedPage({params, searchParams}: Props) {
                 </li>)}</ul>
               </section>}
               <SharePage label={labels.share} copied={labels.copied} failed={labels.copyError}/>
-              {!!related.length && <section className="public-related">
-                <h2>{gu ? 'સંબંધિત વાંચન' : 'Related reading'}</h2>
-                <ul className="editorial-cards">{related.map((entry) =>
-                  <PublishedCard key={`${entry.kind}/${entry.slug}`} entry={entry} locale={locale} now={now} level={3} compact/>
-                )}</ul>
-              </section>}
+              {relatedQuery && <Suspense fallback={<ContentSkeleton locale={locale} variant="related"/>}>
+                <RelatedReading locale={locale} query={relatedQuery} slug={detail.slug} kind={detail.kind} now={now}/>
+              </Suspense>}
             </article>
-          ) : <Catalog locale={locale} query={query} section={page.section}/>}
+          ) : <Suspense fallback={<ContentSkeleton locale={locale}/>}>
+            <Catalog locale={locale} query={query} section={page.section}/>
+          </Suspense>}
         </Container>
       </main>
       <SiteFooter locale={locale} fixture={false}/>

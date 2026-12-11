@@ -77,13 +77,13 @@ function editorialStructure(tocLabel?: string) {
   };
 }
 
-export function EditorialImage({src, alt, caption}: {src: string; alt: string; caption?: string}) {
+export function EditorialImage({src, alt, caption, priority = false}: {src: string; alt: string; caption?: string; priority?: boolean}) {
   const safe = imageUrl(src);
   if (!safe || !alt.trim()) return null;
   return <figure className="editorial-image">
     {/* CMS images use arbitrary HTTPS origins. Browser loading avoids a server-side image fetch. */}
     {/* eslint-disable-next-line @next/next/no-img-element -- no server-side proxy for CMS-supplied hosts */}
-    <img src={safe} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"/>
+    <img src={safe} alt={alt} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" referrerPolicy="no-referrer"/>
     {caption && <figcaption>{caption}</figcaption>}
   </figure>;
 }

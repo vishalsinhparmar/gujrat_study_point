@@ -23,11 +23,17 @@ const readiness = await get(api, '/api/v1/health/ready');
 assert.deepEqual(await readiness.json(), {status: 'ok'});
 assert.match(readiness.headers.get('cache-control') ?? '', /no-store/i);
 assert.equal(readiness.headers.get('x-powered-by'), null);
+assert.match(readiness.headers.get('x-robots-tag') ?? '', /noindex/i);
 
 const robots = await (await get(web, '/robots.txt')).text();
 assert.equal(robots.includes('Sitemap:'), expectIndexing);
+assert.equal(/^Disallow: \/$/m.test(robots), !expectIndexing);
 const sitemap = await (await get(web, '/sitemap.xml')).text();
 assert.equal(sitemap.includes('<loc>'), expectIndexing);
+const root = await fetch(web, {redirect: 'manual', headers: {cookie: 'NEXT_LOCALE=en'}, signal: AbortSignal.timeout(10_000)});
+assert.equal(root.status, 308);
+assert.equal(new URL(root.headers.get('location') ?? '/', web).pathname, '/gu');
+assert.match((await get(web, '/brand-logo.png')).headers.get('content-type') ?? '', /^image\/png/);
 for (const locale of ['gu', 'en']) {
   const response = await get(web, `/${locale}`);
   assert.equal(response.headers.get('x-frame-options'), 'DENY');
@@ -37,6 +43,12 @@ for (const locale of ['gu', 'en']) {
   const meta = html.match(/<meta name="robots" content="([^"]+)"/)?.[1];
   assert.ok(meta, 'Missing robots metadata.');
   assert.equal(meta.includes('noindex'), !expectIndexing);
+  assert.match(html, /<title>[^<]+ – [^<]+<\/title>/);
+  if (expectIndexing) {
+    assert.ok(html.includes('https://schema.org') && html.includes('"WebSite"'));
+    assert.match(html, /rel="alternate" hreflang="gu"/i);
+    assert.match(html, /rel="alternate" hreflang="en"/i);
+  }
 }
 
 async function adminNonce() {

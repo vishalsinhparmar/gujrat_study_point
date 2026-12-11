@@ -10,7 +10,7 @@ export function SearchDialog({action}: {action: string}) {
 
   return (
     <>
-      <button type="button" className="icon-button" aria-label={t('actions.search')}
+      <button type="button" className="icon-button search-trigger" aria-label={t('actions.search')}
         aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
         <Search size={19} aria-hidden="true"/><span>{t('actions.search')}</span>
       </button>

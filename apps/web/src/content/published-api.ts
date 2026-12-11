@@ -42,7 +42,7 @@ type Detail = Card & {
     applicationUrl: string | null;
   } | null;
 };
-type SitemapItem = Pick<Card, 'kind' | 'slug'> & {translations: Detail['translations']};
+type SitemapItem = Pick<Card, 'kind' | 'slug' | 'updatedAt'> & {translations: Detail['translations']};
 type Listing = {data: Card[]; pagination: {page: number; limit: number; total: number}};
 export type HomepageEdition = {
   lead: Card | null;

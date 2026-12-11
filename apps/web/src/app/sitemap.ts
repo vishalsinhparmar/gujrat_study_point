@@ -19,13 +19,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: absolute(`/${locale}${path}`),
       alternates: {languages: {gu: absolute(`/gu${path}`), en: absolute(`/en${path}`)}}
     })),
-    ...entries[index].map(({kind, slug, translations}) => {
+    ...entries[index].map(({kind, slug, updatedAt, translations}) => {
       const section = sectionForKind(kind);
       const url = absolute(publishedPath(locale, section, slug));
       const languages = Object.fromEntries(translations.map((item) =>
         [item.locale, absolute(publishedPath(item.locale, section, item.slug))]
       ));
-      return {url, alternates: {languages}};
+      return {url, ...(updatedAt && Number.isFinite(Date.parse(updatedAt)) ? {lastModified: updatedAt} : {}), alternates: {languages}};
     })
   ]);
 }

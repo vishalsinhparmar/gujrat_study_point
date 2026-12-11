@@ -46,7 +46,7 @@ export async function SiteHeader({locale, active, activeIsParent = false, fixtur
           </div>
         </Container>
         <nav className="desktop-nav" aria-label={navigation}><Container className="nav-row">{links}</Container></nav>
-        <div className="mobile-menu"><Container><details><summary><Menu size={19}/>{t('actions.menu')}</summary><nav className="mobile-nav-links" aria-label={navigation}>{links}<div className="mobile-languages"><LanguageSwitcher translatedPaths={translatedPaths}/><div className="mobile-social">{social}</div></div></nav></details></Container></div>
+        <div className="mobile-menu"><Container><details><summary><Menu size={19} aria-hidden="true"/>{t('actions.menu')}</summary><nav className="mobile-nav-links" aria-label={navigation}>{links}<div className="mobile-languages"><LanguageSwitcher translatedPaths={translatedPaths}/><div className="mobile-social">{social}</div></div></nav></details></Container></div>
       </header>
     </>
   );

@@ -11,9 +11,9 @@ import '../globals.css';
 import '@gsp/ui/editorial.css';
 
 const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap'});
-const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap'});
-const enBody = Source_Sans_3({subsets: ['latin'], variable: '--font-en-body', display: 'swap'});
-const enHeading = Source_Serif_4({subsets: ['latin'], variable: '--font-en-heading', display: 'swap'});
+const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap', preload: false});
+const enBody = Source_Sans_3({subsets: ['latin'], variable: '--font-en-body', display: 'swap', preload: false});
+const enHeading = Source_Serif_4({subsets: ['latin'], variable: '--font-en-heading', display: 'swap', preload: false});
 
 export function generateStaticParams() { return routing.locales.map((locale) => ({locale})); }
 
@@ -34,6 +34,11 @@ export default async function LocaleLayout({children, params}: {children: React.
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const messages = await getMessages();
+  const clientMessages = {
+    actions: {search: messages.actions.search, close: messages.actions.close},
+    search: {title: messages.search.title, placeholder: messages.search.placeholder},
+    ...(publicAnalyticsId && {analytics: messages.analytics})
+  };
   const isGu = locale === 'gu';
   const fonts = `${guBody.variable} ${guHeading.variable} ${enBody.variable} ${enHeading.variable}`;
 
@@ -46,7 +51,7 @@ export default async function LocaleLayout({children, params}: {children: React.
       suppressHydrationWarning
     >
       <body>
-        <NextIntlClientProvider messages={messages}>
+        <NextIntlClientProvider messages={clientMessages}>
           {children}
           {publicAnalyticsId && <PublicAnalytics id={publicAnalyticsId} locale={locale}/>}
         </NextIntlClientProvider>
