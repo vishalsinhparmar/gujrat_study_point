@@ -77,7 +77,14 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
     const sitemap = await request('/api/v1/content/gu/sitemap');
     const sitemapArticle = sitemap.data.find((entry) => entry.slug === articleSlug);
     assert.ok(sitemapArticle?.translations.some((entry) => entry.slug === `english-${nonce}`));
+    const storedArticle = await db.content.findUniqueOrThrow({where: {id: ids[0]}});
+    assert.equal(sitemapArticle.updatedAt, storedArticle.updatedAt.toISOString());
     assert.ok(!sitemap.data.some((entry) => entry.slug === jobSlug || entry.slug === `draft-${nonce}` || entry.slug === `future-${nonce}`));
+    await db.content.update({where: {id: ids[2]}, data: {publishedAt}});
+    assert.ok((await request('/api/v1/content/gu/sitemap')).data.some((entry) => entry.slug === `future-${nonce}`));
+    await db.content.update({where: {id: ids[2]}, data: {status: 'ARCHIVED'}});
+    assert.ok(!(await request('/api/v1/content/gu/sitemap')).data.some((entry) => entry.slug === `future-${nonce}`));
+    await request(`/api/v1/content/gu/ARTICLE/future-${nonce}`, 404);
     await request(`/api/v1/content/gu/JOB/unverified-${nonce}`, 404);
     await request(`/api/v1/content/en/ARTICLE/${articleSlug}`, 404);
     await request('/api/v1/content/gu?limit=51', 400);

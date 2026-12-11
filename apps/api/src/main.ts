@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import 'dotenv/config';
+import type {IncomingMessage, ServerResponse} from 'node:http';
 import {ConsoleLogger, Logger, ValidationPipe, VersioningType} from '@nestjs/common';
 import {NestFactory} from '@nestjs/core';
 import type {NestExpressApplication} from '@nestjs/platform-express';
@@ -12,6 +13,10 @@ export async function createApp(docs = false) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {logger: new ConsoleLogger({json: true})});
   app.disable('x-powered-by');
   app.use(helmet());
+  app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
   app.setGlobalPrefix('api');
   app.enableVersioning({type: VersioningType.URI});
   app.useGlobalPipes(new ValidationPipe({transform: true, whitelist: true, forbidNonWhitelisted: true}));

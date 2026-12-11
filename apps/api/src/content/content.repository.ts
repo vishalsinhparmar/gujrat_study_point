@@ -79,6 +79,7 @@ export class ContentRepository {
         ]
       }},
       select: {kind: true, slug: true, content: {select: {
+        updatedAt: true,
         translations: {select: {locale: true, slug: true}}
       }}},
       orderBy: newestFirst,

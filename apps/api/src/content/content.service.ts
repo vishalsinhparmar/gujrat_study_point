@@ -48,7 +48,7 @@ export class ContentService {
 
   async sitemap(locale: Locale) {
     const entries = await this.repository.sitemap(locale);
-    return {data: entries.map(({kind, slug, content}) => ({kind, slug, translations: content.translations}))};
+    return {data: entries.map(({kind, slug, content}) => ({kind, slug, updatedAt: content.updatedAt, translations: content.translations}))};
   }
 
   async get(params: DetailParams) {
