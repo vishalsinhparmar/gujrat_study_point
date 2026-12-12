@@ -24,7 +24,7 @@ export function editorialPresentation(details: unknown) {
   const value = record(record(details).presentation);
   return {
     markdown: value.bodyFormat === 'Markdown',
-    image: typeof value.image === 'string' ? editorialUrl(value.image, true) : undefined,
+    image: typeof value.image === 'string' ? imageUrl(value.image) : undefined,
     alt: typeof value.alt === 'string' ? value.alt : '',
     caption: typeof value.caption === 'string' ? value.caption : '',
     byline: typeof value.byline === 'string' ? value.byline : '',

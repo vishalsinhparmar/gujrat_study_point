@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomBytes, randomUUID} from 'node:crypto';
 import process from 'node:process';
-import {createDatabase, hashPassword} from '@gsp/database';
+import {createDatabase, hashPassword, removeMedia} from '@gsp/database';
 
 const base = process.env.TEST_ADMIN_ORIGIN;
 const api = process.env.TEST_API_ORIGIN;
@@ -19,6 +19,15 @@ const slug = `proof-${nonce}`;
 const categorySlug = `category-${nonce}`;
 const tagSlug = `tag-${nonce}`;
 const users = [];
+let coverId;
+const coverBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+bCioAAAAASUVORK5CYII=', 'base64');
+
+async function coverStatus(status) {
+  if (!coverId) return;
+  const response = await globalThis.fetch(`${api}/api/v1/media/${coverId}`);
+  assert.equal(response.status, status);
+  if (status === 200) assert.deepEqual(Buffer.from(await response.arrayBuffer()), coverBytes);
+}
 
 function decode(value) {
   return value.replace(/&(?:amp|quot|#x27|#x2F|lt|gt);/g, (entity) =>
@@ -127,6 +136,25 @@ try {
     'gu-summary': 'ઉદાહરણ', 'gu-body': 'ચકાસણી.'};
   const adminDraft = (await expectRedirect(await submit(articleForm, 'Create draft', articleDraft, administrator), /^\/content\//)).split('?')[0];
   assert.equal((await fetchPage(adminDraft, author)).status, 404);
+  if (process.env.MEDIA_LOCAL_DIR) {
+    assert.ok(privatePreview.includes('Upload featured image from device'));
+    const upload = new FormData();
+    upload.set('file', new Blob([coverBytes], {type: 'image/png'}), 'cover.png');
+    const response = await globalThis.fetch(base + path + '/inline-image', {
+      method: 'POST', headers: {cookie: author, 'sec-fetch-site': 'same-origin'}, body: upload
+    });
+    assert.equal(response.status, 201);
+    const {path: coverPath} = await response.json();
+    coverId = coverPath.split('/').at(-1);
+    draft['gu-cover-url'] = coverPath;
+    draft['gu-cover-alt'] = 'Uploaded cover';
+    assert.equal((await fetchPage(coverPath, author)).status, 200);
+    assert.equal((await fetchPage(coverPath)).status, 404);
+    const other = await submit(adminDraft, 'Save draft', {...articleDraft, 'gu-cover-url': coverPath, 'gu-cover-alt': 'Wrong owner'}, administrator);
+    assert.equal(other.status, 200);
+    assert.match(await other.text(), /Upload a featured image for this item/);
+    await coverStatus(404);
+  }
   const deletePath = (await expectRedirect(await submit(articleForm, 'Create draft', {...articleDraft, 'gu-slug': `${slug}-delete`}, administrator), /^\/content\//)).split('?')[0];
   const deleteList = await (await fetchPage(`/?status=DRAFT&q=${slug}-delete`, administrator)).text();
   assert.ok(deleteList.includes(`href="${deletePath}#delete-draft"`));
@@ -186,11 +214,13 @@ try {
   const scheduledRecord = await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}});
   assert.equal(scheduledRecord.publishedAt.toISOString().slice(0, 16), later);
   await publicStatus('JOB', slug, 404);
+  await coverStatus(404);
   await expectRedirect(await submit(path, 'Archive', {action: 'archive'}, editor), /saved=1$/);
   await expectRedirect(await submit(path, 'Reopen as draft', {action: 'reopen'}, editor), /saved=1$/);
   await expectRedirect(await submit(path, 'Submit for review', {action: 'submit'}, author), /saved=1$/);
   await expectRedirect(await submit(path, 'Publish now', {action: 'publish'}, editor), /saved=1$/);
   await publicStatus('JOB', slug, 200);
+  await coverStatus(200);
   const publishedRecord = await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}});
   const onlineEdit = await submit(`${path}?edit=1`, 'Update public article', {...draft, ...source,
     'en-body': `${draft['en-body']}\n\nUpdated after publication.`}, editor);
@@ -220,6 +250,7 @@ try {
   await expectRedirect(await submit(path, 'Set as homepage lead', {'feature-action': 'select'}, editor), /saved=1$/);
   const selected = await homepage('gu');
   assert.equal(selected.lead.slug, slug);
+  if (coverId) assert.equal(selected.lead.details.presentation.image, `/media/${coverId}`);
   assert.ok(!selected.latest.some((item) => item.slug === slug));
   assert.equal((await homepage('en')).lead.slug, `${slug}-en`);
   if (web) {
@@ -250,6 +281,21 @@ try {
     const collection = await globalThis.fetch(`${web}/en/published?topic=${categorySlug}&tag=${tagSlug}`);
     assert.equal(collection.status, 200);
     assert.ok((await collection.text()).includes(`href="/en/published/jobs/${slug}-en"`));
+    if (coverId) {
+      const mediaPath = `/media/${coverId}`;
+      const image = await globalThis.fetch(web + mediaPath);
+      assert.equal(image.status, 200);
+      assert.deepEqual(Buffer.from(await image.arrayBuffer()), coverBytes);
+      for (const route of ['/gu', '/gu/published?category=jobs', `/gu/published/jobs/${slug}`]) {
+        const response = await globalThis.fetch(web + route);
+        assert.equal(response.status, 200);
+        assert.ok((await response.text()).includes(`src="${mediaPath}"`));
+      }
+      await expectRedirect(await submit(`${path}?edit=1`, 'Update public article', {...draft, ...source, 'gu-cover-url': ''}, editor), /saved=1$/);
+      await coverStatus(404);
+      await expectRedirect(await submit(`${path}?edit=1`, 'Update public article', {...draft, ...source}, editor), /saved=1$/);
+      await coverStatus(200);
+    }
   }
   await expectRedirect(await submit(path, 'Remove from homepage lead', {'feature-action': 'clear'}, editor), /saved=1$/);
   assert.equal((await homepage('gu')).lead.slug, guOnlySlug);
@@ -262,6 +308,7 @@ try {
   const previousPublication = (await db.content.findUniqueOrThrow({where: {id: path.split('/').at(-1)}})).publishedAt;
   await expectRedirect(await submit(activeList, 'Deactivate', {visibility: 'deactivate'}, editor), /visibility=inactive$/);
   await publicStatus('JOB', slug, 404);
+  await coverStatus(404);
   const hidden = await globalThis.fetch(`${api}/api/v1/content/en?category=${categorySlug}`);
   assert.equal(hidden.status, 200);
   assert.deepEqual((await hidden.json()).data, []);
@@ -287,6 +334,10 @@ try {
 } finally {
   const ids = users.map(({id}) => id);
   try {
+    if (coverId) {
+      const asset = await db.mediaAsset.delete({where: {id: coverId}});
+      await removeMedia(asset.storageKey);
+    }
     if (ids.length) {
       await db.content.deleteMany({where: {authorId: {in: ids}}});
       await db.adminUser.deleteMany({where: {id: {in: ids}}});

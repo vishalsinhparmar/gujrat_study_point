@@ -2,6 +2,7 @@
 
 import {useActionState, useEffect, useRef, useState} from 'react';
 import {BodyEditor} from './body-editor';
+import {FeaturedImageField} from './featured-image-field';
 import type {ContentKind} from '@gsp/database';
 import {contentTypes, kindOptions, textFields, type EditorState, type EditorValues, type TaxonomyOption} from '@/lib/content-fields';
 
@@ -28,9 +29,10 @@ function Field({id, label, values, errors, rows, type = 'text', size = 250, hint
   </div>;
 }
 
-function Translation({locale, kind, values, errors, imageUploadUrl}: {
+function Translation({locale, kind, values, errors, imageUploadUrl, creating}: {
   locale: 'gu' | 'en'; kind: ContentKind; values: EditorValues; errors: EditorState['errors'];
   imageUploadUrl?: string;
+  creating: boolean;
 }) {
   const slugId = `${locale}-slug`;
   const titleId = `${locale}-title`;
@@ -62,7 +64,9 @@ function Translation({locale, kind, values, errors, imageUploadUrl}: {
       </div>;
     })}
     {kind !== 'ARTICLE' && <Field id={`${locale}-byline`} label="Public byline" values={values} errors={errors} lang={locale}/>}
-    <Field id={`${locale}-cover-url`} label="Featured image URL" type="url" size={2048} values={values} errors={errors}/>
+    <FeaturedImageField id={`${locale}-cover-url`} value={values[`${locale}-cover-url`] ?? ''}
+      alt={values[`${locale}-cover-alt`] ?? ''} error={errors[`${locale}-cover-url`]}
+      uploadUrl={imageUploadUrl} creating={creating}/>
     <Field id={`${locale}-cover-alt`} label="Featured image alternative text" values={values} errors={errors} lang={locale}/>
     <Field id={`${locale}-cover-caption`} label="Featured image caption" values={values} errors={errors} lang={locale}/>
     {contentTypes[kind].localized.map((spec) => <Field key={spec.id} id={`${locale}-detail-${spec.id}`}
@@ -120,8 +124,8 @@ function FormFields({initialKind, allowKind, values, errors, options, imageUploa
       <p className="muted editor-hint">The content type determines the public section and available fields. Categories and tags are optional labels.</p>
     </div> : <input type="hidden" name="kind" value={kind}/>}
     <div className="translation-grid">
-      <Translation locale="gu" kind={kind} values={values} errors={errors} imageUploadUrl={imageUploadUrl}/>
-      <Translation locale="en" kind={kind} values={values} errors={errors} imageUploadUrl={imageUploadUrl}/>
+      <Translation locale="gu" kind={kind} values={values} errors={errors} imageUploadUrl={imageUploadUrl} creating={allowKind}/>
+      <Translation locale="en" kind={kind} values={values} errors={errors} imageUploadUrl={imageUploadUrl} creating={allowKind}/>
     </div>
     {(contentTypes[kind].shared.length > 0 || kind === 'JOB' || kind === 'EXAM') && <fieldset key={kind}>
       <legend>{contentTypes[kind].label} details</legend>
@@ -169,7 +173,9 @@ export function ContentEditor({action, kind, initialValues = {}, options, creati
   }, [state.attempt]);
   const values = state.values ?? initialValues;
   const errors = Object.entries(state.errors);
-  return <form noValidate action={submit} className="stack">
+  return <form noValidate action={submit} className="stack" onSubmit={event => {
+    if (event.currentTarget.querySelector('[data-cover-uploading]')) event.preventDefault();
+  }}>
     {errors.length > 0 && <div ref={alert} tabIndex={-1} className="notice error" role="alert">
       <strong>Review the highlighted fields. Your entries are still in the form.</strong>
       <ul>{errors.map(([key, message]) => <li key={key}>{key === '_form' ? message : <a href={`#${key}`}>{message}</a>}</li>)}</ul>

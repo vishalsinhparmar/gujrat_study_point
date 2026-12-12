@@ -4,6 +4,7 @@ import {isAbsolute, join} from 'node:path';
 const uuid = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const mediaKey = new RegExp(`^(?:${uuid}-)?${uuid}\\.(pdf|jpg|png|webp)$`, 'i');
 export const inlineMediaKey = new RegExp(`^(${uuid})-${uuid}\\.(jpg|png|webp)$`, 'i');
+export const inlineMediaPath = new RegExp(`^/media/(${uuid})$`, 'i');
 export const maxMediaBytes = 8 * 1024 * 1024;
 
 export function mediaType(bytes: Buffer) {

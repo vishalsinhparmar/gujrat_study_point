@@ -26,11 +26,16 @@ export class ContentRepository {
     if (asset && owner) {
       const content = await this.database.client.content.findFirst({
         where: {id: owner, ...publicContent(new Date())},
-        select: {translations: {select: {paragraphs: true}}}
+        select: {translations: {select: {paragraphs: true, details: true}}}
       });
-      const reference = `(/media/${id}`;
-      return content?.translations.some(({paragraphs}) => paragraphs.some((body) => body.includes(reference + ')') ||
-        body.includes(reference + ' "'))) ? asset : null;
+      const path = `/media/${id}`;
+      return content?.translations.some(({paragraphs, details}) => {
+        if (details && typeof details === 'object' && 'presentation' in details) {
+          const presentation = details.presentation;
+          if (presentation && typeof presentation === 'object' && 'image' in presentation && presentation.image === path) return true;
+        }
+        return paragraphs.some(body => body.includes(`(${path})`) || body.includes(`(${path} "`));
+      }) ? asset : null;
     }
     if (!asset) return null;
     return this.database.client.mediaAsset.findFirst({

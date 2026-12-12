@@ -1,4 +1,4 @@
-import {ContentKind} from '@gsp/database';
+import {ContentKind, inlineMediaPath} from '@gsp/database';
 import {contentTypes, languageLabels, storedDetails, textFields, type EditorValues} from './content-fields';
 
 export class ValidationError extends Error {}
@@ -85,10 +85,11 @@ export function parseDraft(form: FormData, kind: ContentKind) {
       const value = read(`${locale}-detail-${spec.id}`, spec.label, spec.type === 'textarea' ? 1500 : 250);
       return value ? [[spec.id, value]] : [];
     }));
-    if (!Object.values(values).some(Boolean) && !Object.keys(localized).length) return [];
+    const coverUrl = read(`${locale}-cover-url`, 'Featured image URL', 2048);
+    if (!Object.values(values).some(Boolean) && !Object.keys(localized).length && !coverUrl && !errors[`${locale}-cover-url`]) return [];
     const bodyFormat = read(`${locale}-body-format`, 'Body format', 20) || 'Plain text';
     if (bodyFormat !== 'Plain text' && bodyFormat !== 'Markdown') errors[`${locale}-body-format`] = 'Select Plain text or Markdown.';
-    const image = checked(`${locale}-cover-url`, () => httpsUrl(read(`${locale}-cover-url`, 'Featured image URL', 2048)));
+    const image = checked(`${locale}-cover-url`, () => inlineMediaPath.test(coverUrl) ? coverUrl : httpsUrl(coverUrl));
     const alt = read(`${locale}-cover-alt`, 'Image alternative text', 250);
     const caption = read(`${locale}-cover-caption`, 'Image caption', 250);
     const byline = read(`${locale}-byline`, 'Public byline', 250);

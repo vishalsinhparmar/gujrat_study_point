@@ -32,6 +32,11 @@ describe('public indexing', () => {
       const article = shareMetadata('/gu/published/articles/article', 'Title', 'Description', 'gu', cover);
       expect(article.openGraph?.url?.toString()).toBe('https://study.example.test/gu/published/articles/article');
       expect(article.openGraph?.images).toEqual([cover]);
+      const uploaded = shareMetadata('/gu/published/articles/article', 'Title', 'Description', 'gu',
+        {url: '/media/12345678-1234-1234-1234-123456789abc', alt: 'Uploaded cover'});
+      expect(uploaded.openGraph?.images).toEqual([{
+        url: 'https://study.example.test/media/12345678-1234-1234-1234-123456789abc', alt: 'Uploaded cover'
+      }]);
       const homepage = shareMetadata('/en', 'Title', 'Description', 'en');
       expect(homepage.openGraph?.images).toEqual([expect.objectContaining({url: new URL('https://study.example.test/social-image.png')})]);
     } finally {

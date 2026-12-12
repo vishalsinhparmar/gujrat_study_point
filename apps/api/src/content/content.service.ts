@@ -1,4 +1,4 @@
-import {Locale} from '@gsp/database';
+import {inlineMediaPath, Locale} from '@gsp/database';
 import {Injectable, NotFoundException} from '@nestjs/common';
 import {ContentRepository} from './content.repository';
 import {DetailParams, ListQuery} from './content.dto';
@@ -14,10 +14,15 @@ function cardWithCover<T extends Parameters<typeof card>[0] & {details?: unknown
   const presentation = typeof details === 'object' && details && 'presentation' in details ? details.presentation : undefined;
   if (!presentation || typeof presentation !== 'object') return result;
   const {image, alt, caption} = presentation as Record<string, unknown>;
-  if (typeof image !== 'string' || typeof alt !== 'string' || !alt.trim() || !URL.canParse(image)) return result;
-  const url = new URL(image);
-  if (url.protocol !== 'https:' || url.username || url.password) return result;
-  return {...result, details: {presentation: {image: url.href, alt, ...(typeof caption === 'string' ? {caption} : {})}}};
+  if (typeof image !== 'string' || typeof alt !== 'string' || !alt.trim()) return result;
+  let publicImage = image;
+  if (!inlineMediaPath.test(image)) {
+    if (!URL.canParse(image)) return result;
+    const url = new URL(image);
+    if (url.protocol !== 'https:' || url.username || url.password) return result;
+    publicImage = url.href;
+  }
+  return {...result, details: {presentation: {image: publicImage, alt, ...(typeof caption === 'string' ? {caption} : {})}}};
 }
 
 @Injectable()

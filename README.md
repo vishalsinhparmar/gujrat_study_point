@@ -27,7 +27,7 @@ Phase 5 adds opt-in indexing, a sitemap, and social previews. See [Phase 5 setup
 
 Phase 6 adds production response policies and release checks. See the [release and recovery guide](docs/PHASE_6.md).
 
-For a public cover image, add an HTTPS featured-image URL and alternative text to the content's Gujarati or English translation in the CMS. The homepage lead, article cover and catalog thumbnail use that translation's image. The CMS fields do not identify photos, logos or artwork separately, so the site fits the whole image inside its frame. If a photograph needs a tighter crop, prepare that crop before uploading it to your image host. A failed request shows an accessible fallback inside the reserved image space. Entries with no valid image use the compact text layout. Use appropriately sized source images because editor-supplied HTTPS URLs are loaded directly by the browser.
+For a cover image, save the draft, open its editor, and choose **Upload featured image from device** in the Gujarati or English translation. The CMS accepts JPEG, PNG, and WebP up to 8 MiB. Add alternative text and save the content. You can also paste an HTTPS image URL. The homepage lead, article cover and catalog thumbnail use that translation's image. Uploaded covers become public when the owning article is public and its saved translation references the image. The site fits the whole image inside its frame to preserve logos and artwork. Use an appropriately sized source image and crop photographs before upload if needed.
 
 ## Public website analytics
 
