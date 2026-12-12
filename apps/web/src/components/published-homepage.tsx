@@ -2,7 +2,7 @@ import {ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, Calculator, Calen
 import {getTranslations} from 'next-intl/server';
 import {editorialPresentation, SectionHeading} from '@gsp/ui';
 import {publicCopy, type Locale} from '@/content/public';
-import {catalogSectionPath, getHomepageEdition, publishedPath, sectionForKind, type PublishedCard as Entry} from '@/content/published-api';
+import {catalogSectionPath, publishedPath, sectionForKind, type HomepageEdition, type PublishedCard as Entry} from '@/content/published-api';
 import {NewPost} from './new-post';
 import {publicationDate, PublishedCard} from './published-card';
 import {CoverMedia} from './cover-media';
@@ -27,7 +27,7 @@ function FeaturedStory({entry, locale, now, readLabel, featureLabel}: {
 }) {
   const section = sectionForKind(entry.kind);
   const cover = editorialPresentation(entry.details);
-  const media = cover.image && cover.alt.trim() ? <CoverMedia src={cover.image} alt={cover.alt} caption={cover.caption} placement="feature" priority/> : null;
+  const media = cover.image && cover.alt.trim() ? <CoverMedia src={cover.image} alt={cover.alt} caption={cover.caption} placement="feature" locale={locale} priority/> : null;
   const href = articlePath(locale, entry);
 
   return <article className={`published-lead homepage-feature${media ? ' homepage-feature-with-cover' : ''}`} aria-labelledby="homepage-lead-title">
@@ -86,11 +86,10 @@ async function SubjectNavigation({locale}: {locale: Locale}) {
   </nav>;
 }
 
-export async function PublishedHomepage({locale}: {locale: Locale}) {
-  const [t, edition] = await Promise.all([getTranslations(), getHomepageEdition(locale).catch(() => {
-    console.error('Published homepage content is unavailable.');
-    return null;
-  })]);
+export async function PublishedHomepage({locale, edition: editionResult}: {
+  locale: Locale; edition: HomepageEdition | null | Promise<HomepageEdition | null>;
+}) {
+  const [t, edition] = await Promise.all([getTranslations(), editionResult]);
   const copy = publicCopy[locale];
   const now = new Date();
   const lead = edition?.lead;

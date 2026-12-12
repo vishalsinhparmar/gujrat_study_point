@@ -349,7 +349,19 @@ html[lang="gu"] .homepage-feature .summary { line-height: 1.75; }
 .homepage-read-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; }
 .cover-media { position: relative; min-width: 0; align-self: start; margin: 0; background: var(--color-soft); }
 .cover-media img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
-.cover-media[data-failed] { display: none; }
+.cover-media[data-failed] > :is(img, figcaption) { visibility: hidden; }
+.cover-media-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: .88rem;
+  text-align: center;
+}
 .cover-media figcaption {
   background: var(--color-coffee);
   color: white;
@@ -361,7 +373,6 @@ html[lang="gu"] .homepage-feature .summary { line-height: 1.75; }
 .cover-media-article { margin-block: var(--space-4) var(--space-6); }
 .cover-media-thumbnail img { aspect-ratio: 1; }
 .catalog-story-with-cover { display: grid; grid-template-columns: clamp(68px, 10vw, 112px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-.catalog-story-with-cover:has(.cover-media[data-failed]) { display: block; }
 .catalog-story-copy { min-width: 0; }
 .catalog-story .eyebrow { margin: 0; letter-spacing: normal; }
 .catalog-story .story-kicker { column-gap: 10px; }
@@ -425,7 +436,7 @@ html[lang="gu"] .homepage-feature .summary { line-height: 1.75; }
   .homepage-front-with-updates .homepage-feature { grid-area: 1 / 1; }
   .homepage-front-with-updates .homepage-updates { grid-area: 1 / 2; }
   .homepage-front-with-updates .homepage-resources { grid-area: 2 / 1 / auto / -1; }
-  .homepage-feature-with-cover:has(.cover-media:not([data-failed])) { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+  .homepage-feature-with-cover { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
   .homepage-feature-with-cover .cover-media-feature { grid-column: 2; grid-row: 1; align-self: stretch; }
   .homepage-feature-with-cover .homepage-feature-copy { grid-column: 1; grid-row: 1; }
   .cover-media-feature img { position: absolute; inset: 0; height: 100%; }

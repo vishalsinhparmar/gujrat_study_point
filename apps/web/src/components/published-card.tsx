@@ -14,7 +14,7 @@ export function PublishedCard({entry, locale, now, level = 2, compact = false}: 
   const section = sectionForKind(entry.kind);
   const Heading = level === 2 ? 'h2' : 'h3';
   const {image, alt} = editorialPresentation(entry.details);
-  const cover = image && alt.trim() ? <CoverMedia src={image} alt={alt} placement="thumbnail"/> : null;
+  const cover = image && alt.trim() ? <CoverMedia src={image} alt={alt} placement="thumbnail" locale={locale}/> : null;
   return <li className={`catalog-story${compact ? ' catalog-story-compact' : ''}${cover ? ' catalog-story-with-cover' : ''}`}>
     {cover}
     <div className="catalog-story-copy">

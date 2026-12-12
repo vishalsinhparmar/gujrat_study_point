@@ -114,6 +114,9 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
     assert.ok(!sitemap.data.some((entry) => entry.slug === jobSlug || entry.slug === `draft-${nonce}` || entry.slug === `future-${nonce}`));
     await db.content.update({where: {id: ids[2]}, data: {publishedAt}});
     assert.ok((await request('/api/v1/content/gu/sitemap')).data.some((entry) => entry.slug === `future-${nonce}`));
+    assert.ok((await request(`/api/v1/content/gu?q=${query}`)).data.some(entry => entry.slug === `future-${nonce}`));
+    const dueHomepage = await request('/api/v1/content/gu/homepage');
+    assert.ok([dueHomepage.data.lead, ...dueHomepage.data.latest].some(entry => entry?.slug === `future-${nonce}`));
     await db.content.update({where: {id: ids[2]}, data: {status: 'ARCHIVED'}});
     assert.ok(!(await request('/api/v1/content/gu/sitemap')).data.some((entry) => entry.slug === `future-${nonce}`));
     await request(`/api/v1/content/gu/ARTICLE/future-${nonce}`, 404);
