@@ -8,8 +8,8 @@ function target(name, fallback) {
   return url;
 }
 
-async function get(origin, path) {
-  const response = await fetch(new URL(path, origin), {redirect: 'manual', signal: AbortSignal.timeout(10_000)});
+async function get(origin, path, headers) {
+  const response = await fetch(new URL(path, origin), {headers, redirect: 'manual', signal: AbortSignal.timeout(10_000)});
   assert.equal(response.status, 200, `${origin.origin}${path} returned ${response.status}`);
   return response;
 }
@@ -25,11 +25,28 @@ assert.match(readiness.headers.get('cache-control') ?? '', /no-store/i);
 assert.equal(readiness.headers.get('x-powered-by'), null);
 assert.match(readiness.headers.get('x-robots-tag') ?? '', /noindex/i);
 
-const robots = await (await get(web, '/robots.txt')).text();
+const robotsResponse = await get(web, '/robots.txt');
+assert.match(robotsResponse.headers.get('content-type') ?? '', /^text\/plain\b/i);
+const robots = await robotsResponse.text();
 assert.equal(robots.includes('Sitemap:'), expectIndexing);
 assert.equal(/^Disallow: \/$/m.test(robots), !expectIndexing);
-const sitemap = await (await get(web, '/sitemap.xml')).text();
+const sitemapResponse = await get(web, '/sitemap.xml');
+assert.match(sitemapResponse.headers.get('content-type') ?? '', /^application\/xml\b/i);
+const sitemap = await sitemapResponse.text();
 assert.equal(sitemap.includes('<loc>'), expectIndexing);
+for (const agent of [
+  'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+  'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)'
+]) {
+  const headers = {'user-agent': agent, cookie: 'NEXT_LOCALE=en'};
+  const [botRobots, botSitemap] = await Promise.all([
+    get(web, '/robots.txt', headers), get(web, '/sitemap.xml', headers)
+  ]);
+  assert.equal(await botRobots.text(), robots, 'The crawler received different robots rules.');
+  const crawlerXml = await botSitemap.text();
+  assert.match(crawlerXml, /<urlset\b/);
+  assert.equal(crawlerXml.includes('<loc>'), expectIndexing);
+}
 const root = await fetch(web, {redirect: 'manual', headers: {cookie: 'NEXT_LOCALE=en'}, signal: AbortSignal.timeout(10_000)});
 assert.equal(root.status, 308);
 assert.equal(new URL(root.headers.get('location') ?? '/', web).pathname, '/gu');
