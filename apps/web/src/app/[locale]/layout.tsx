@@ -10,7 +10,8 @@ import {publicAnalyticsId} from '@/content/analytics';
 import '../globals.css';
 import '@gsp/ui/editorial.css';
 
-const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap'});
+// The shared layout otherwise preloads the Gujarati font on English pages too.
+const guBody = Noto_Sans_Gujarati({subsets: ['gujarati'], variable: '--font-gu-body', display: 'swap', preload: false});
 const guHeading = Noto_Serif_Gujarati({subsets: ['gujarati'], variable: '--font-gu-heading', display: 'swap', preload: false});
 const enBody = Source_Sans_3({subsets: ['latin'], variable: '--font-en-body', display: 'swap', preload: false});
 const enHeading = Source_Serif_4({subsets: ['latin'], variable: '--font-en-heading', display: 'swap', preload: false});
