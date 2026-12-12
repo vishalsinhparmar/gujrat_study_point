@@ -3,7 +3,8 @@ import {Suspense} from 'react';
 import {notFound} from 'next/navigation';
 import {hasLocale} from 'next-intl';
 import {setRequestLocale} from 'next-intl/server';
-import {Container, EditorialBody, EditorialImage, editorialPresentation, readingMinutes, StatusBadge} from '@gsp/ui';
+import {Container, EditorialBody, editorialPresentation, readingMinutes, StatusBadge} from '@gsp/ui';
+import {CoverMedia} from '@/components/cover-media';
 import {SiteHeader} from '@/components/site-header';
 import {SiteFooter} from '@/components/site-footer';
 import {SharePage} from '@/components/share-page';
@@ -252,7 +253,7 @@ export default async function PublishedPage({params, searchParams}: Props) {
                   {minutes && <li>{number.format(minutes)} {gu ? 'મિનિટનું વાંચન' : 'min read'}</li>}
                 </ul>
               </header>
-              {presentation.image && <EditorialImage src={presentation.image} alt={presentation.alt} caption={presentation.caption}/>}
+              {presentation.image && presentation.alt.trim() && <CoverMedia src={presentation.image} alt={presentation.alt} caption={presentation.caption} placement="article"/>}
               {detail.translations.length < 2 && <p className="public-empty">{labels.missingTranslation}</p>}
               {detail.recruitment && <dl className="detail-facts">
                 {detail.recruitment.vacancies !== null && <div><dt>{labels.vacancies}</dt><dd>{number.format(detail.recruitment.vacancies)}</dd></div>}

@@ -1,40 +1,50 @@
+import {ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, Calculator, CalendarDays, ClipboardList, Globe2, Landmark, Languages} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
-import {EditorialImage, editorialPresentation, SectionHeading} from '@gsp/ui';
+import {editorialPresentation, SectionHeading} from '@gsp/ui';
 import {publicCopy, type Locale} from '@/content/public';
 import {catalogSectionPath, getHomepageEdition, publishedPath, sectionForKind, type PublishedCard as Entry} from '@/content/published-api';
 import {NewPost} from './new-post';
 import {publicationDate, PublishedCard} from './published-card';
+import {CoverMedia} from './cover-media';
 
 const readingSections = ['jobs', 'study', 'schemes', 'employees'] as const;
-const resourceSections = ['jobs', 'exams', 'results', 'study', 'gk'] as const;
+const resources = [
+  ['jobs', BriefcaseBusiness], ['exams', CalendarDays], ['results', ClipboardList], ['study', BookOpen], ['gk', Globe2]
+] as const;
+const subjects = [
+  {key: 'grammar', icon: Languages, gu: 'ગુજરાતી વ્યાકરણ', en: 'Gujarati grammar'},
+  {key: 'math', icon: Calculator, gu: 'ગણિત', en: 'Mathematics'},
+  {key: 'knowledge', icon: Globe2, gu: 'GK', en: 'GK'},
+  {key: 'history', icon: Landmark, gu: 'રાષ્ટ્રીય ચળવળ', en: 'Indian history'}
+] as const;
 
 function articlePath(locale: Locale, entry: Entry) {
   return publishedPath(locale, sectionForKind(entry.kind), entry.slug);
 }
 
-function FeaturedStory({entry, locale, now, readLabel}: {
-  entry: Entry; locale: Locale; now: Date; readLabel: string;
+function FeaturedStory({entry, locale, now, readLabel, featureLabel}: {
+  entry: Entry; locale: Locale; now: Date; readLabel: string; featureLabel: string;
 }) {
   const section = sectionForKind(entry.kind);
   const cover = editorialPresentation(entry.details);
+  const media = cover.image && cover.alt.trim() ? <CoverMedia src={cover.image} alt={cover.alt} caption={cover.caption} placement="feature" priority/> : null;
   const href = articlePath(locale, entry);
 
-  return <article className="published-lead homepage-feature" aria-labelledby="homepage-lead-title">
+  return <article className={`published-lead homepage-feature${media ? ' homepage-feature-with-cover' : ''}`} aria-labelledby="homepage-lead-title">
+    {media}
     <div className="homepage-feature-copy">
+      <p className="homepage-feature-label">{featureLabel}</p>
       <div className="story-kicker">
         <a className="eyebrow" href={catalogSectionPath(locale, section)}>{publicCopy[locale].sections[section]}</a>
+        <time className="meta" dateTime={entry.publishedAt}>{publicationDate(locale).format(new Date(entry.publishedAt))}</time>
         <NewPost publishedAt={entry.publishedAt} locale={locale} now={now}/>
       </div>
       <h1 id="homepage-lead-title"><a href={href}>{entry.title}</a></h1>
       <p className="summary">{entry.summary}</p>
-      <div className="homepage-feature-meta">
-        <time className="meta" dateTime={entry.publishedAt}>{publicationDate(locale).format(new Date(entry.publishedAt))}</time>
-        <a className="homepage-read-link public-link" href={href} aria-describedby="homepage-lead-title">
-          {readLabel} <span aria-hidden="true">→</span>
-        </a>
-      </div>
+      <a className="homepage-read-link public-button" href={href} aria-describedby="homepage-lead-title">
+        {readLabel} <ArrowUpRight size={17} aria-hidden="true"/>
+      </a>
     </div>
-    {cover.image && cover.alt.trim() && <EditorialImage src={cover.image} alt={cover.alt} caption={cover.caption} priority/>}
   </article>;
 }
 
@@ -42,22 +52,35 @@ function LatestUpdates({items, locale, now, title, allLabel}: {
   items: Entry[]; locale: Locale; now: Date; title: string; allLabel: string;
 }) {
   return <section className="homepage-updates" aria-labelledby="homepage-updates-title">
-    <h2 id="homepage-updates-title">{title}</h2>
+    <div className="homepage-updates-heading">
+      <h2 id="homepage-updates-title">{title}</h2>
+      <a className="homepage-read-link public-link" href={publishedPath(locale)}>{allLabel} <ArrowRight size={16} aria-hidden="true"/></a>
+    </div>
     <ul className="editorial-cards">
       {items.slice(0, 3).map(entry => <PublishedCard key={articlePath(locale, entry)} entry={entry} locale={locale} now={now} level={3} compact/>)}
     </ul>
-    <a className="homepage-read-link public-link" href={publishedPath(locale)}>
-      {allLabel} <span aria-hidden="true">→</span>
-    </a>
   </section>;
 }
 
 function ResourceNavigation({locale, title}: {locale: Locale; title: string}) {
   return <nav className="homepage-resources" aria-labelledby="homepage-resources-title">
     <h2 id="homepage-resources-title">{title}</h2>
-    <ul>{resourceSections.map(section =>
+    <ul>{resources.map(([section, Icon]) =>
       <li key={section}><a href={catalogSectionPath(locale, section)}>
-        {publicCopy[locale].sections[section]} <span aria-hidden="true">→</span>
+        <Icon size={19} aria-hidden="true"/><span>{publicCopy[locale].sections[section]}</span>
+        <ArrowRight size={16} aria-hidden="true"/>
+      </a></li>
+    )}</ul>
+  </nav>;
+}
+
+async function SubjectNavigation({locale}: {locale: Locale}) {
+  const t = await getTranslations('home');
+  return <nav className="homepage-subjects" aria-labelledby="homepage-subjects-title">
+    <h2 id="homepage-subjects-title">{t('subjects')}</h2>
+    <ul>{subjects.map(({key, icon: Icon, ...queries}) =>
+      <li key={key}><a href={`${publishedPath(locale)}?${new URLSearchParams({q: queries[locale]})}`}>
+        <Icon size={19} aria-hidden="true"/><span>{t(key)}</span><ArrowUpRight size={16} aria-hidden="true"/>
       </a></li>
     )}</ul>
   </nav>;
@@ -82,7 +105,8 @@ export async function PublishedHomepage({locale}: {locale: Locale}) {
   return <div className="homepage-edition">
     {edition && lead ? (
       <div className={edition.latest.length ? 'homepage-front homepage-front-with-updates' : 'homepage-front'}>
-        <FeaturedStory entry={lead} locale={locale} now={now} readLabel={t('home.readStory')}/>
+        <FeaturedStory entry={lead} locale={locale} now={now} readLabel={t('home.readStory')} featureLabel={t('home.featureLabel')}/>
+        <ResourceNavigation locale={locale} title={t('home.resources')}/>
         {!!edition.latest.length && <LatestUpdates items={edition.latest} locale={locale} now={now}
           title={t('home.latest')} allLabel={t('home.allUpdates')}/>}
       </div>
@@ -93,7 +117,8 @@ export async function PublishedHomepage({locale}: {locale: Locale}) {
         {!edition && <a className="homepage-read-link public-link" href={`/${locale}`}>{t('home.retry')}</a>}
       </section>
     )}
-    <ResourceNavigation locale={locale} title={t('home.resources')}/>
+    {!lead && <ResourceNavigation locale={locale} title={t('home.resources')}/>}
+    <SubjectNavigation locale={locale}/>
     {!!remaining.length && <section className="homepage-reading">
       <SectionHeading title={t('home.recentReading')} action={<a className="public-link homepage-read-link" href={publishedPath(locale)}>{t('home.allUpdates')}</a>}/>
       <ul className="editorial-cards">{remaining.map(entry =>

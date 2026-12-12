@@ -7,6 +7,10 @@ export function ContentSkeleton({locale, variant = 'list'}: {locale: Locale; var
       <div className="published-lead homepage-feature homepage-feature-copy">
         <div className="skeleton-card homepage-skeleton-lead"><i/><i/><i/><i/></div>
       </div>
+      <div className="homepage-resources homepage-skeleton-resources">
+        <h2><i/></h2>
+        <ul>{Array.from({length: 5}, (_, index) => <li key={index}><i/></li>)}</ul>
+      </div>
       <div className="homepage-updates homepage-skeleton-updates">
         {Array.from({length: 3}, (_, index) => <div className="skeleton-card" key={index}><i/><i/><i/></div>)}
       </div>

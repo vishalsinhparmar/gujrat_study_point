@@ -9,17 +9,15 @@ function card<T extends {content: {publishedAt: Date | null; updatedAt: Date}}>(
   return {...translation, ...content};
 }
 
-function homepageCard<T extends Parameters<typeof card>[0] & {details?: unknown}>({details, ...entry}: T) {
-  void details;
-  return card(entry);
-}
-
-function featuredCard(row: Parameters<typeof card>[0] & {details?: unknown}) {
-  const {details, ...entry} = row;
+function cardWithCover<T extends Parameters<typeof card>[0] & {details?: unknown}>({details, ...entry}: T) {
+  const result = card(entry);
   const presentation = typeof details === 'object' && details && 'presentation' in details ? details.presentation : undefined;
-  if (!presentation || typeof presentation !== 'object') return card(entry);
+  if (!presentation || typeof presentation !== 'object') return result;
   const {image, alt, caption} = presentation as Record<string, unknown>;
-  return {...card(entry), details: {presentation: {image, alt, caption}}};
+  if (typeof image !== 'string' || typeof alt !== 'string' || !alt.trim() || !URL.canParse(image)) return result;
+  const url = new URL(image);
+  if (url.protocol !== 'https:' || url.username || url.password) return result;
+  return {...result, details: {presentation: {image: url.href, alt, ...(typeof caption === 'string' ? {caption} : {})}}};
 }
 
 @Injectable()
@@ -29,7 +27,7 @@ export class ContentService {
   async list(locale: Locale, query: ListQuery) {
     const [rows, total] = await this.repository.list(locale, query);
     return {
-      data: rows.map(card),
+      data: rows.map(cardWithCover),
       pagination: {page: query.page, limit: query.limit, total}
     };
   }
@@ -37,11 +35,11 @@ export class ContentService {
   async homepage(locale: Locale) {
     const {lead, latest, sections} = await this.repository.homepage(locale);
     return {data: {
-      lead: lead ? featuredCard(lead) : null,
-      latest: latest.map(homepageCard),
+      lead: lead ? cardWithCover(lead) : null,
+      latest: latest.map(cardWithCover),
       sections: {
-        jobs: sections.jobs.map(homepageCard), study: sections.study.map(homepageCard),
-        schemes: sections.schemes.map(homepageCard), employees: sections.employees.map(homepageCard)
+        jobs: sections.jobs.map(cardWithCover), study: sections.study.map(cardWithCover),
+        schemes: sections.schemes.map(cardWithCover), employees: sections.employees.map(cardWithCover)
       }
     }};
   }

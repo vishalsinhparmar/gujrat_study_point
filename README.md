@@ -27,6 +27,8 @@ Phase 5 adds opt-in indexing, a sitemap, and social previews. See [Phase 5 setup
 
 Phase 6 adds production response policies and release checks. See the [release and recovery guide](docs/PHASE_6.md).
 
+For a public cover image, add an HTTPS featured-image URL and alternative text to the content's Gujarati or English translation in the CMS. The homepage lead, article cover and catalog thumbnail use that translation's image. The CMS fields do not identify photos, logos or artwork separately, so the site fits the whole image inside its frame. If a photograph needs a tighter crop, prepare that crop before uploading it to your image host. The site reserves image space during loading and collapses it if the request fails. That collapse may shift nearby content if the request fails after the initial paint. Use appropriately sized source images because editor-supplied HTTPS URLs are loaded directly by the browser.
+
 ## Public website analytics
 
 Set `NEXT_PUBLIC_GA_ID=G-YMN0KKGMFW` in the Railway **production @gsp/web** service under Variables. Keep the existing `CONTENT_API_ORIGIN`, `SITE_INDEXING`, `NODE_ENV`, and `PORT` values. Railpack passes service variables into the build, and Next.js embeds the analytics ID at build time. Deploy a fresh build after setting or changing it and leave Railway's skip-build option off for this service. See [web environment example](apps/web/.env.example) and [Railway variables](https://docs.railway.com/variables).

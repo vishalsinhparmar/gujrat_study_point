@@ -10,7 +10,7 @@ export async function SiteFooter({locale, fixture = true}: {locale: Locale; fixt
   const copy = publicCopy[locale];
   const categories = ['jobs', 'study', 'articles', 'employees', 'schemes', 'current-affairs'] as const;
   return (
-    <footer className="site-footer"><Container>
+    <footer className={`site-footer${fixture ? '' : ' portal-footer'}`}><Container>
       <div className="footer-grid">
         <div><div className="footer-brand"><span className="brand-mark-wrap"><BrandMark className="brand-mark"/></span><h2>{t('brand.name')}</h2></div><p className="footer-about">{t('footer.about')}</p><p className="footer-about"><strong>{t('brand.independent')}</strong></p></div>
         <div><h3>{t('footer.categories')}</h3><ul className="footer-links">{categories.map((section) =>
