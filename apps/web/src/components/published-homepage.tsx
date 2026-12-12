@@ -15,7 +15,7 @@ const subjects = [
   {key: 'grammar', icon: Languages, gu: 'ગુજરાતી વ્યાકરણ', en: 'Gujarati grammar'},
   {key: 'math', icon: Calculator, gu: 'ગણિત', en: 'Mathematics'},
   {key: 'knowledge', icon: Globe2, gu: 'GK', en: 'GK'},
-  {key: 'history', icon: Landmark, gu: 'રાષ્ટ્રીય ચળવળ', en: 'Indian history'}
+  {key: 'history', icon: Landmark, gu: 'રાષ્ટ્રીય ચળવળ', en: 'National movement'}
 ] as const;
 
 function articlePath(locale: Locale, entry: Entry) {
