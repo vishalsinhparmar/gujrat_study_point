@@ -65,6 +65,12 @@ for (const locale of ['gu', 'en']) {
     assert.ok(html.includes('https://schema.org') && html.includes('"WebSite"'));
     assert.match(html, /rel="alternate" hreflang="gu"/i);
     assert.match(html, /rel="alternate" hreflang="en"/i);
+    const catalog = await (await get(web, `/${locale}/published`)).text();
+    assert.match(catalog, /<meta property="og:title" content="[^"]+"/);
+    assert.match(catalog, /<meta property="og:description" content="[^"]+"/);
+    assert.match(catalog, /<meta name="twitter:card" content="summary_large_image"/);
+    const search = await (await get(web, `/${locale}/published?q=release-check`)).text();
+    assert.match(search, /<meta name="robots" content="noindex, follow"/);
   }
 }
 

@@ -65,13 +65,19 @@ export async function generateMetadata({params, searchParams}: Props): Promise<M
     };
   }
   const filtered = ['q', 'category', 'tag', 'topic', 'page'].some((key) => Boolean(query[key]));
+  const canonical = publishedPath(page.locale);
+  const description = page.locale === 'gu'
+    ? 'ગુજરાતી સ્ટડી પોઇન્ટ પર ભરતી, પરીક્ષા, અભ્યાસ સામગ્રી અને સરકારી યોજનાઓની પ્રકાશિત માહિતી શોધો.'
+    : 'Browse Gujarati Study Point’s published guides, recruitment notices, exam updates, study materials, and government schemes.';
   return {
     title: page.title,
+    description,
     robots: pageRobots(!filtered),
     alternates: {
-      canonical: publishedPath(page.locale),
+      canonical,
       ...(filtered ? {} : {languages: {gu: publishedPath('gu'), en: publishedPath('en')}})
-    }
+    },
+    ...(!filtered && shareMetadata(canonical, page.title, description, page.locale))
   };
 }
 
