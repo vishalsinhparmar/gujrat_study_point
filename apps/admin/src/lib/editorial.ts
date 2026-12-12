@@ -1,4 +1,4 @@
-import {AdminRole, ContentStatus, EditorialAction, Prisma, publicContent, sourcedKinds} from '@gsp/database';
+import {AdminRole, ContentStatus, EditorialAction, inlineMediaKey, inlineMediaPath, maxMediaBytes, Prisma, publicContent, sourcedKinds} from '@gsp/database';
 import {database} from './database';
 import {FormValidationError, reviewRequirements, ValidationError} from './editorial-input';
 import type {contentKind, parseDraft} from './editorial-input';
@@ -96,6 +96,20 @@ export async function createDraft(actor: Actor, kind: ReturnType<typeof contentK
 }
 
 async function writeDraft(tx: Prisma.TransactionClient, id: string, kind: ReturnType<typeof contentKind>, draft: Draft) {
+  const uploads = draft.translations.flatMap(({locale, details}) => {
+    const assetId = details.presentation.image?.match(inlineMediaPath)?.[1];
+    return assetId ? [{locale, assetId}] : [];
+  });
+  if (uploads.length) {
+    const available = await tx.mediaAsset.findMany({
+      where: {id: {in: uploads.map(({assetId}) => assetId)}, mimeType: {in: ['image/jpeg', 'image/png', 'image/webp']}, sizeBytes: {lte: maxMediaBytes}},
+      select: {id: true, storageKey: true}
+    });
+    const invalid = uploads.filter(({assetId}) => !available.some(asset =>
+      asset.id === assetId && asset.storageKey.match(inlineMediaKey)?.[1] === id));
+    if (invalid.length) throw new FormValidationError(Object.fromEntries(invalid.map(({locale}) =>
+      [`${locale}-cover-url`, 'Upload a featured image for this item or enter an HTTPS image URL.'])));
+  }
     const collisions = await tx.contentTranslation.findMany({
       where: {kind, contentId: {not: id}, OR: draft.translations.map(({slug, locale}) => ({slug, locale}))},
       select: {locale: true}

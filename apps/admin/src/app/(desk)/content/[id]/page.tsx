@@ -111,7 +111,8 @@ export default async function EditItem({params, searchParams}: {
       const presentation = editorialPresentation(item.details);
       const fields = {title: item.title, slug: item.slug, summary: item.summary, body: item.paragraphs.join('\n\n'),
         'body-format': presentation.markdown ? 'Markdown' : 'Plain text',
-        'cover-url': presentation.image ?? '', 'cover-alt': presentation.alt, 'cover-caption': presentation.caption, byline: presentation.byline,
+        'cover-url': presentation.image ?? '', 'cover-alt': presentation.alt, 'cover-caption': presentation.caption,
+        'cover-fit': presentation.imageFit, byline: presentation.byline,
         'seo-title': item.seoTitle ?? '', 'seo-description': item.seoDescription ?? ''};
       for (const [key, value] of Object.entries(fields)) values[`${item.locale}-${key}`] = value;
       for (const [key, value] of Object.entries(localized)) values[`${item.locale}-detail-${key}`] = value;

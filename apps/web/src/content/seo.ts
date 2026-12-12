@@ -29,7 +29,8 @@ export function pageRobots(indexable: boolean): Metadata['robots'] {
 export function shareMetadata(path: string, title: string, description: string, locale: 'gu' | 'en', cover?: {url: string; alt: string}): Metadata {
   const origin = siteOrigin();
   if (!origin) return {};
-  const image = cover ?? {url: new URL('/social-image.png', origin), width: 1200, height: 630, alt: 'Gujarati Study Point'};
+  const image = cover ? {...cover, url: new URL(cover.url, origin).href} :
+    {url: new URL('/social-image.png', origin), width: 1200, height: 630, alt: 'Gujarati Study Point'};
   return {
     openGraph: {
       title, description, url: new URL(path, origin), locale: locale === 'gu' ? 'gu_IN' : 'en_IN',

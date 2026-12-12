@@ -1,3 +1,4 @@
+import {setTimeout as wait} from 'node:timers/promises';
 import type {Metadata} from 'next';
 import {Suspense} from 'react';
 import {setRequestLocale} from 'next-intl/server';
@@ -6,7 +7,7 @@ import {notFound} from 'next/navigation';
 import {connection} from 'next/server';
 import {Homepage} from '@/components/homepage';
 import {PublishedHomepage} from '@/components/published-homepage';
-import {isPublishedCatalogEnabled} from '@/content/published-api';
+import {getHomepageEdition, isPublishedCatalogEnabled} from '@/content/published-api';
 import {routing} from '@/i18n/routing';
 import {pageRobots, shareMetadata, siteOrigin, canIndex} from '@/content/seo';
 import {JsonLd} from '@/components/json-ld';
@@ -14,6 +15,11 @@ import {ContentSkeleton} from '@/components/content-skeleton';
 import {SiteHeader} from '@/components/site-header';
 import {SiteFooter} from '@/components/site-footer';
 import {Container} from '@gsp/ui';
+
+const pendingEdition = Symbol('pending homepage edition');
+// Give the usual catalog response time to render in the first HTML flush.
+// Slower responses still stream behind the existing homepage skeleton.
+const homepageShellBudgetMs = 120;
 
 const homeMetadata = {
   gu: {
@@ -46,6 +52,15 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
   if (!isPublishedCatalogEnabled()) return <Homepage locale={locale}/>;
 
   await connection();
+  const edition = getHomepageEdition(locale).catch(() => {
+    console.error('Published homepage content is unavailable.');
+    return null;
+  });
+  const budget = new AbortController();
+  const firstEdition = await Promise.race([
+    edition,
+    wait<typeof pendingEdition>(homepageShellBudgetMs, pendingEdition, {signal: budget.signal})
+  ]).finally(() => budget.abort());
   const origin = siteOrigin();
   return <>
     {origin && canIndex() && <JsonLd data={{
@@ -62,9 +77,11 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
     <SiteHeader locale={locale} active="home" fixture={false}/>
     <main className="main" id="main" tabIndex={-1}>
       <Container>
-        <Suspense fallback={<ContentSkeleton locale={locale} variant="home"/>}>
-          <PublishedHomepage locale={locale}/>
-        </Suspense>
+        {firstEdition === pendingEdition ? (
+          <Suspense fallback={<ContentSkeleton locale={locale} variant="home"/>}>
+            <PublishedHomepage locale={locale} edition={edition}/>
+          </Suspense>
+        ) : <PublishedHomepage locale={locale} edition={firstEdition}/>}
       </Container>
     </main>
     <SiteFooter locale={locale} fixture={false}/>

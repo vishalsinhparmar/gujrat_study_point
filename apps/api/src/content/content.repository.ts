@@ -7,6 +7,7 @@ const cardFields = {
   locale: true, slug: true, title: true, summary: true, kind: true,
   content: {select: {publishedAt: true, updatedAt: true}}
 } satisfies Prisma.ContentTranslationSelect;
+const coverCardFields = {...cardFields, details: true} satisfies Prisma.ContentTranslationSelect;
 
 const newestFirst: Prisma.ContentTranslationOrderByWithRelationInput[] = [
   {content: {publishedAt: 'desc'}}, {contentId: 'asc'}
@@ -25,11 +26,16 @@ export class ContentRepository {
     if (asset && owner) {
       const content = await this.database.client.content.findFirst({
         where: {id: owner, ...publicContent(new Date())},
-        select: {translations: {select: {paragraphs: true}}}
+        select: {translations: {select: {paragraphs: true, details: true}}}
       });
-      const reference = `(/media/${id}`;
-      return content?.translations.some(({paragraphs}) => paragraphs.some((body) => body.includes(reference + ')') ||
-        body.includes(reference + ' "'))) ? asset : null;
+      const path = `/media/${id}`;
+      return content?.translations.some(({paragraphs, details}) => {
+        if (details && typeof details === 'object' && 'presentation' in details) {
+          const presentation = details.presentation;
+          if (presentation && typeof presentation === 'object' && 'image' in presentation && presentation.image === path) return true;
+        }
+        return paragraphs.some(body => body.includes(`(${path})`) || body.includes(`(${path} "`));
+      }) ? asset : null;
     }
     if (!asset) return null;
     return this.database.client.mediaAsset.findFirst({
@@ -46,14 +52,14 @@ export class ContentRepository {
     const where = {locale, content: visible};
     const recent = (take: number, kind?: ContentKind) => db.contentTranslation.findMany({
       where: {...where, kind},
-      select: {...cardFields, details: true},
+      select: coverCardFields,
       orderBy: newestFirst,
       take
     });
     const [pinned, recentEntries, jobs, study, schemes, employees] = await db.$transaction([
       db.contentTranslation.findFirst({
         where: {locale, content: {...visible, homepageFeature: {is: {id: 1}}}},
-        select: {...cardFields, details: true}
+        select: coverCardFields
       }),
       recent(6),
       recent(3, ContentKind.JOB),
@@ -106,7 +112,7 @@ export class ContentRepository {
     return this.database.client.$transaction([
       model.findMany({
         where,
-        select: cardFields,
+        select: coverCardFields,
         orderBy: [{content: {publishedAt: order === 'oldest' ? 'asc' : 'desc'}}, {contentId: 'asc'}],
         skip: (page - 1) * limit,
         take: limit

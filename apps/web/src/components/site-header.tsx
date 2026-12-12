@@ -1,4 +1,4 @@
-import {Facebook, Instagram, Menu} from 'lucide-react';
+import {Facebook, Instagram, Menu, Search} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
 import {BrandMark, Container} from '@gsp/ui';
 import {LanguageSwitcher} from './language-switcher';
@@ -14,9 +14,9 @@ export async function SiteHeader({locale, active, activeIsParent = false, fixtur
   translatedPaths?: Record<Locale, string>;
 }) {
   const t = await getTranslations();
-  const today = new Intl.DateTimeFormat(locale === 'gu' ? 'gu-IN' : 'en-IN', {
+  const today = fixture ? new Intl.DateTimeFormat(locale === 'gu' ? 'gu-IN' : 'en-IN', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata'
-  }).format(new Date());
+  }).format(new Date()) : null;
   const links = navKeys.map((key) => {
     const path = key === 'home' ? '' : `/${key}`;
     const href = !fixture && key !== 'home' ? catalogSectionPath(locale, key) : `/${locale}${path}`;
@@ -32,21 +32,27 @@ export async function SiteHeader({locale, active, activeIsParent = false, fixtur
     <>
       <a className="skip-link" href="#main">{t('actions.skip')}</a>
       {fixture && <div className="prototype-banner"><Container><span className="prototype-label">{t('fixture.label')}</span><span>{t('fixture.notice')}</span></Container></div>}
-      <header className="site-header">
+      <header className={`site-header${fixture ? '' : ' portal-header'}`}>
         <Container className="masthead">
           <a className="brand" href={`/${locale}`} aria-label={t('brand.name')}>
             <span className="brand-mark-wrap"><BrandMark className="brand-mark"/></span>
             <span><span className="brand-name">{t('brand.name')}</span><span className="brand-tagline">{t('brand.tagline')}</span></span>
           </a>
-          <div className="edition"><div>{today}</div><div>{t('brand.independent')}</div></div>
+          {fixture ? <div className="edition"><div>{today}</div><div>{t('brand.independent')}</div></div>
+            : <form className="portal-search" action={publishedPath(locale)} role="search" aria-label={t('actions.search')}>
+              <Search size={19} aria-hidden="true"/>
+              <label className="sr-only" htmlFor="site-search">{t('actions.search')}</label>
+              <input id="site-search" type="search" name="q" maxLength={120} placeholder={t('search.placeholder')}/>
+              <button type="submit">{t('actions.search')}</button>
+            </form>}
           <div className="mast-actions">
-            <SearchDialog action={fixture ? `/${locale}/search` : publishedPath(locale)}/>
+            {fixture && <SearchDialog action={`/${locale}/search`}/>}
             <div className="desktop-social">{social}</div>
             <LanguageSwitcher translatedPaths={translatedPaths}/>
           </div>
         </Container>
         <nav className="desktop-nav" aria-label={navigation}><Container className="nav-row">{links}</Container></nav>
-        <div className="mobile-menu"><Container><details><summary><Menu size={19} aria-hidden="true"/>{t('actions.menu')}</summary><nav className="mobile-nav-links" aria-label={navigation}>{links}<div className="mobile-languages"><LanguageSwitcher translatedPaths={translatedPaths}/><div className="mobile-social">{social}</div></div></nav></details></Container></div>
+        <div className="mobile-menu"><Container><details><summary><Menu size={19} aria-hidden="true"/>{t('actions.menu')}</summary><nav className="mobile-nav-links" aria-label={navigation}>{links}<div className="mobile-languages">{fixture && <LanguageSwitcher translatedPaths={translatedPaths}/>}<div className="mobile-social">{social}</div></div></nav></details></Container></div>
       </header>
     </>
   );

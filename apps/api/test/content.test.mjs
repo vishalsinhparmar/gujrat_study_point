@@ -5,6 +5,32 @@ import test from 'node:test';
 import database from '@gsp/database';
 import main from '../dist/main.js';
 import config from '../dist/config.js';
+import service from '../dist/content/content.service.js';
+
+test('projects only valid public cover metadata onto cards', async () => {
+  const presentation = {image: 'https://example.invalid/cover.jpg', alt: 'Open textbook', caption: 'Study material',
+    imageFit: 'cover', byline: 'Private field'};
+  const row = {content: {publishedAt: new Date(), updatedAt: new Date()}, slug: 'cover',
+    details: {presentation, editorial: {internalNote: 'Private field'}}};
+  const invalid = {...row, slug: 'invalid', details: {presentation: {...presentation, image: 'http://example.invalid/cover.jpg'}}};
+  const uncatalogued = {...row, slug: 'plain', details: {editorial: {internalNote: 'Private field'}}};
+  const query = {page: 1, limit: 10};
+  const repository = {
+    list: async () => [[row, invalid, uncatalogued], 3],
+    homepage: async () => ({lead: row, latest: [row, invalid], sections: {jobs: [row], study: [], schemes: [], employees: []}})
+  };
+  const content = new service.ContentService(repository);
+  const {data: catalog} = await content.list('gu', query);
+  const {data: home} = await content.homepage('gu');
+  const expected = {presentation: {image: presentation.image, alt: presentation.alt, caption: presentation.caption, imageFit: 'cover'}};
+  assert.deepEqual(catalog[0].details, expected);
+  assert.equal(catalog[1].details, undefined);
+  assert.equal(catalog[2].details, undefined);
+  assert.deepEqual(home.lead.details, expected);
+  assert.deepEqual(home.latest[0].details, expected);
+  assert.equal(home.latest[1].details, undefined);
+  assert.deepEqual(home.sections.jobs[0].details, expected);
+});
 
 test('checks database and port configuration', () => {
   assert.throws(() => config.readConfig({}), /DATABASE_URL/);
@@ -22,6 +48,7 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
   const publishedAt = new Date('2025-01-01T00:00:00Z');
   const articleSlug = `guide-${nonce}`;
   const jobSlug = `recruitment-${nonce}`;
+  const cover = {image: 'https://example.invalid/study-cover.jpg', alt: 'Study notes', caption: 'Revision guide'};
   let app;
 
   async function add(slug, {kind = 'ARTICLE', status = 'PUBLISHED', date = publishedAt, source = false} = {}) {
@@ -30,7 +57,8 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
       data: {
         id, kind, status, publishedAt: date,
         translations: {create: [
-          {locale: 'gu', slug, title, summary: 'અભ્યાસ માર્ગદર્શિકા', paragraphs: ['ઉદાહરણ']},
+          {locale: 'gu', slug, title, summary: 'અભ્યાસ માર્ગદર્શિકા', paragraphs: ['ઉદાહરણ'],
+            details: {presentation: cover, editorial: {internalNote: 'Private field'}}},
           ...(slug === articleSlug ? [{
             locale: 'en', slug: `english-${nonce}`, title: `Study guide ${nonce}`, summary: 'Read and review.', paragraphs: ['Example.']
           }] : [])
@@ -65,6 +93,11 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
     const list = await request(`/api/v1/content/gu?q=${query}&limit=1`);
     assert.equal(list.pagination.total, 2);
     assert.equal(list.data.length, 1);
+    assert.deepEqual(list.data[0].details, {presentation: cover});
+    const homepage = await request('/api/v1/content/gu/homepage');
+    const publicStories = [homepage.data.lead, ...homepage.data.latest, ...Object.values(homepage.data.sections).flat()].filter(Boolean);
+    assert.ok(!publicStories.some(entry => entry.slug === `draft-${nonce}` || entry.slug === `future-${nonce}`));
+    assert.deepEqual(publicStories.find(entry => entry.slug === articleSlug)?.details, {presentation: cover});
     const next = await request(`/api/v1/content/gu?q=${query}&limit=1&page=2`);
     assert.notEqual(next.data[0].slug, list.data[0].slug);
     const literal = await request(`/api/v1/content/gu?q=${encodeURIComponent(nonce + ' %')}`);
@@ -82,6 +115,9 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
     assert.ok(!sitemap.data.some((entry) => entry.slug === jobSlug || entry.slug === `draft-${nonce}` || entry.slug === `future-${nonce}`));
     await db.content.update({where: {id: ids[2]}, data: {publishedAt}});
     assert.ok((await request('/api/v1/content/gu/sitemap')).data.some((entry) => entry.slug === `future-${nonce}`));
+    assert.ok((await request(`/api/v1/content/gu?q=${query}`)).data.some(entry => entry.slug === `future-${nonce}`));
+    const dueHomepage = await request('/api/v1/content/gu/homepage');
+    assert.ok([dueHomepage.data.lead, ...dueHomepage.data.latest].some(entry => entry?.slug === `future-${nonce}`));
     await db.content.update({where: {id: ids[2]}, data: {status: 'ARCHIVED'}});
     assert.ok(!(await request('/api/v1/content/gu/sitemap')).data.some((entry) => entry.slug === `future-${nonce}`));
     await request(`/api/v1/content/gu/ARTICLE/future-${nonce}`, 404);
