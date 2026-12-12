@@ -253,7 +253,8 @@ export default async function PublishedPage({params, searchParams}: Props) {
                   {minutes && <li>{number.format(minutes)} {gu ? 'મિનિટનું વાંચન' : 'min read'}</li>}
                 </ul>
               </header>
-              {presentation.image && presentation.alt.trim() && <CoverMedia src={presentation.image} alt={presentation.alt} caption={presentation.caption} placement="article" locale={locale}/>}
+              {presentation.image && presentation.alt.trim() && <CoverMedia src={presentation.image} alt={presentation.alt}
+                caption={presentation.caption} placement="article" locale={locale} fit={presentation.imageFit}/>}
               {detail.translations.length < 2 && <p className="public-empty">{labels.missingTranslation}</p>}
               {detail.recruitment && <dl className="detail-facts">
                 {detail.recruitment.vacancies !== null && <div><dt>{labels.vacancies}</dt><dd>{number.format(detail.recruitment.vacancies)}</dd></div>}

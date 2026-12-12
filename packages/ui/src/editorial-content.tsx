@@ -25,6 +25,7 @@ export function editorialPresentation(details: unknown) {
   return {
     markdown: value.bodyFormat === 'Markdown',
     image: typeof value.image === 'string' ? imageUrl(value.image) : undefined,
+    imageFit: value.imageFit === 'cover' ? 'cover' as const : 'contain' as const,
     alt: typeof value.alt === 'string' ? value.alt : '',
     caption: typeof value.caption === 'string' ? value.caption : '',
     byline: typeof value.byline === 'string' ? value.byline : '',

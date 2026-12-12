@@ -3,14 +3,14 @@
 import {useState} from 'react';
 import {ImageOff} from 'lucide-react';
 
-export function CoverMedia({src, alt, caption, placement, locale, priority = false}: {
+export function CoverMedia({src, alt, caption, placement, locale, priority = false, fit = 'contain'}: {
   src: string; alt: string; caption?: string; placement: 'feature' | 'thumbnail' | 'article';
-  locale: 'gu' | 'en'; priority?: boolean;
+  locale: 'gu' | 'en'; priority?: boolean; fit?: 'contain' | 'cover';
 }) {
   const [failedSource, setFailedSource] = useState('');
   const failed = failedSource === src;
 
-  return <figure className={`cover-media cover-media-${placement}`} data-failed={failed || undefined}>
+  return <figure className={`cover-media cover-media-${placement}`} data-fit={fit} data-failed={failed || undefined}>
     {/* Arbitrary CMS HTTPS hosts are loaded by the browser, without a server-side proxy. */}
     {/* eslint-disable-next-line @next/next/no-img-element -- no proxy for editor-supplied hosts */}
     <img src={src} alt={alt} aria-hidden={failed || undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined}

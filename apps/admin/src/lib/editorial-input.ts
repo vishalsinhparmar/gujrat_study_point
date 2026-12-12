@@ -92,6 +92,10 @@ export function parseDraft(form: FormData, kind: ContentKind) {
     const image = checked(`${locale}-cover-url`, () => inlineMediaPath.test(coverUrl) ? coverUrl : httpsUrl(coverUrl));
     const alt = read(`${locale}-cover-alt`, 'Image alternative text', 250);
     const caption = read(`${locale}-cover-caption`, 'Image caption', 250);
+    const imageFit = read(`${locale}-cover-fit`, 'Featured image fit', 12);
+    if (imageFit && imageFit !== 'contain' && imageFit !== 'cover') {
+      errors[`${locale}-cover-fit`] = 'Choose how to fit the featured image.';
+    }
     const byline = read(`${locale}-byline`, 'Public byline', 250);
     if (image && !alt) errors[`${locale}-cover-alt`] = 'Describe the featured image for readers who cannot see it.';
     for (const id of ['title', 'slug', 'summary', 'body']) {
@@ -102,7 +106,8 @@ export function parseDraft(form: FormData, kind: ContentKind) {
       locale, title: values.title, slug: values.slug, summary: values.summary,
       paragraphs: bodyFormat === 'Markdown' ? [values.body] : values.body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
       seoTitle: values['seo-title'] || null, seoDescription: values['seo-description'] || null,
-      details: {editorial: {shared, localized}, presentation: {bodyFormat, image, alt, caption, byline}}
+      details: {editorial: {shared, localized}, presentation: {bodyFormat, image, alt, caption, byline,
+        ...(image && imageFit === 'cover' ? {imageFit} : {})}}
     }];
   });
   if (!translations.length) {

@@ -13,7 +13,7 @@ function cardWithCover<T extends Parameters<typeof card>[0] & {details?: unknown
   const result = card(entry);
   const presentation = typeof details === 'object' && details && 'presentation' in details ? details.presentation : undefined;
   if (!presentation || typeof presentation !== 'object') return result;
-  const {image, alt, caption} = presentation as Record<string, unknown>;
+  const {image, alt, caption, imageFit} = presentation as Record<string, unknown>;
   if (typeof image !== 'string' || typeof alt !== 'string' || !alt.trim()) return result;
   let publicImage = image;
   if (!inlineMediaPath.test(image)) {
@@ -22,7 +22,8 @@ function cardWithCover<T extends Parameters<typeof card>[0] & {details?: unknown
     if (url.protocol !== 'https:' || url.username || url.password) return result;
     publicImage = url.href;
   }
-  return {...result, details: {presentation: {image: publicImage, alt, ...(typeof caption === 'string' ? {caption} : {})}}};
+  return {...result, details: {presentation: {image: publicImage, alt,
+    ...(typeof caption === 'string' ? {caption} : {}), ...(imageFit === 'cover' ? {imageFit} : {})}}};
 }
 
 @Injectable()

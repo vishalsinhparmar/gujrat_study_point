@@ -8,7 +8,8 @@ import config from '../dist/config.js';
 import service from '../dist/content/content.service.js';
 
 test('projects only valid public cover metadata onto cards', async () => {
-  const presentation = {image: 'https://example.invalid/cover.jpg', alt: 'Open textbook', caption: 'Study material', byline: 'Private field'};
+  const presentation = {image: 'https://example.invalid/cover.jpg', alt: 'Open textbook', caption: 'Study material',
+    imageFit: 'cover', byline: 'Private field'};
   const row = {content: {publishedAt: new Date(), updatedAt: new Date()}, slug: 'cover',
     details: {presentation, editorial: {internalNote: 'Private field'}}};
   const invalid = {...row, slug: 'invalid', details: {presentation: {...presentation, image: 'http://example.invalid/cover.jpg'}}};
@@ -21,7 +22,7 @@ test('projects only valid public cover metadata onto cards', async () => {
   const content = new service.ContentService(repository);
   const {data: catalog} = await content.list('gu', query);
   const {data: home} = await content.homepage('gu');
-  const expected = {presentation: {image: presentation.image, alt: presentation.alt, caption: presentation.caption}};
+  const expected = {presentation: {image: presentation.image, alt: presentation.alt, caption: presentation.caption, imageFit: 'cover'}};
   assert.deepEqual(catalog[0].details, expected);
   assert.equal(catalog[1].details, undefined);
   assert.equal(catalog[2].details, undefined);

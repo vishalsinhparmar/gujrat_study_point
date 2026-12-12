@@ -69,6 +69,18 @@ function Translation({locale, kind, values, errors, imageUploadUrl, creating}: {
       uploadUrl={imageUploadUrl} creating={creating}/>
     <Field id={`${locale}-cover-alt`} label="Featured image alternative text" values={values} errors={errors} lang={locale}/>
     <Field id={`${locale}-cover-caption`} label="Featured image caption" values={values} errors={errors} lang={locale}/>
+    <div className="editor-field">
+      <label htmlFor={`${locale}-cover-fit`}>Featured image fit</label>
+      <select id={`${locale}-cover-fit`} name={`${locale}-cover-fit`}
+        defaultValue={values[`${locale}-cover-fit`] ?? 'contain'}
+        aria-invalid={errors[`${locale}-cover-fit`] ? true : undefined}
+        aria-describedby={`${locale}-cover-fit-hint${errors[`${locale}-cover-fit`] ? ` ${locale}-cover-fit-error` : ''}`}>
+        <option value="contain">Show the whole image</option>
+        <option value="cover">Fill the frame (crop photo edges)</option>
+      </select>
+      <p className="muted editor-hint" id={`${locale}-cover-fit-hint`}>Show the whole image for logos, notices and artwork with text.</p>
+      {errors[`${locale}-cover-fit`] && <p className="field-error" id={`${locale}-cover-fit-error`}>{errors[`${locale}-cover-fit`]}</p>}
+    </div>
     {contentTypes[kind].localized.map((spec) => <Field key={spec.id} id={`${locale}-detail-${spec.id}`}
       label={spec.label} values={values} errors={errors} lang={locale} size={spec.type === 'textarea' ? 1500 : 250}
       rows={spec.type === 'textarea' ? 3 : undefined} hint={spec.required ? 'Required before review.' : undefined}/>)}

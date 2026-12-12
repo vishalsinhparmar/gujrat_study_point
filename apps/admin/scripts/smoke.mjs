@@ -148,6 +148,7 @@ try {
     coverId = coverPath.split('/').at(-1);
     draft['gu-cover-url'] = coverPath;
     draft['gu-cover-alt'] = 'Uploaded cover';
+    draft['gu-cover-fit'] = 'cover';
     assert.equal((await fetchPage(coverPath, author)).status, 200);
     assert.equal((await fetchPage(coverPath)).status, 404);
     const other = await submit(adminDraft, 'Save draft', {...articleDraft, 'gu-cover-url': coverPath, 'gu-cover-alt': 'Wrong owner'}, administrator);
@@ -250,7 +251,10 @@ try {
   await expectRedirect(await submit(path, 'Set as homepage lead', {'feature-action': 'select'}, editor), /saved=1$/);
   const selected = await homepage('gu');
   assert.equal(selected.lead.slug, slug);
-  if (coverId) assert.equal(selected.lead.details.presentation.image, `/media/${coverId}`);
+  if (coverId) {
+    assert.equal(selected.lead.details.presentation.image, `/media/${coverId}`);
+    assert.equal(selected.lead.details.presentation.imageFit, 'cover');
+  }
   assert.ok(!selected.latest.some((item) => item.slug === slug));
   assert.equal((await homepage('en')).lead.slug, `${slug}-en`);
   if (web) {
