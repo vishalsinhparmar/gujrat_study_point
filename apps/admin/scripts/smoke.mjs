@@ -27,6 +27,7 @@ async function coverStatus(status) {
   const response = await globalThis.fetch(`${api}/api/v1/media/${coverId}`);
   assert.equal(response.status, status);
   if (status === 200) assert.deepEqual(Buffer.from(await response.arrayBuffer()), coverBytes);
+  assert.equal((await globalThis.fetch(`${api}/api/v1/media/${coverId}?w=512`)).status, status);
 }
 
 function decode(value) {
@@ -293,7 +294,9 @@ try {
       for (const route of ['/gu', '/gu/published?category=jobs', `/gu/published/jobs/${slug}`]) {
         const response = await globalThis.fetch(web + route);
         assert.equal(response.status, 200);
-        assert.ok((await response.text()).includes(`src="${mediaPath}"`));
+        const html = await response.text();
+        assert.ok(html.includes(`src="${mediaPath}?w=`));
+        assert.ok(html.includes(`srcSet="${mediaPath}?w=`) || html.includes(`srcset="${mediaPath}?w=`));
       }
       await expectRedirect(await submit(`${path}?edit=1`, 'Update public article', {...draft, ...source, 'gu-cover-url': ''}, editor), /saved=1$/);
       await coverStatus(404);

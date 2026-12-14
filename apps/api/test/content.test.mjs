@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import {randomUUID} from 'node:crypto';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
 import database from '@gsp/database';
+import sharp from 'sharp';
 import main from '../dist/main.js';
 import config from '../dist/config.js';
 import service from '../dist/content/content.service.js';
@@ -125,6 +129,42 @@ test('serves eligible translations through PostgreSQL', {skip: !process.env.TEST
     await request(`/api/v1/content/en/ARTICLE/${articleSlug}`, 404);
     await request('/api/v1/content/gu?limit=51', 400);
     await request('/api/v1/content/gu?unknown=anything', 400);
+
+    const mediaDir = await mkdtemp(join(tmpdir(), 'gsp-test-media-'));
+    const previousMediaDir = process.env.MEDIA_LOCAL_DIR;
+    process.env.MEDIA_LOCAL_DIR = mediaDir;
+    const id = randomUUID();
+    const storageKey = `${ids[0]}-${id}.png`;
+    const media = `/api/v1/media/${id}`;
+    try {
+      const original = await sharp({create: {width: 1600, height: 900, channels: 3, background: '#852e2b'}}).png().toBuffer();
+      await database.storeMedia(storageKey, original, 'image/png');
+      await db.mediaAsset.create({data: {id, storageKey, mimeType: 'image/png', sizeBytes: original.length}});
+      await db.contentTranslation.updateMany({where: {contentId: ids[0], locale: 'gu'}, data: {
+        details: {presentation: {...cover, image: `/media/${id}`}}
+      }});
+      const full = await globalThis.fetch(base + media);
+      assert.equal(full.status, 200);
+      assert.deepEqual(Buffer.from(await full.arrayBuffer()), original);
+      const resized = await globalThis.fetch(`${base}${media}?w=512`);
+      assert.equal(resized.status, 200);
+      assert.match(resized.headers.get('cache-control'), /private, no-store/);
+      assert.equal(resized.headers.get('content-type'), 'image/webp');
+      const encoded = Buffer.from(await resized.arrayBuffer());
+      assert.ok(encoded.length < original.length);
+      const {width, height} = await sharp(encoded).metadata();
+      assert.equal(width, 512);
+      assert.equal(height, 288);
+      await request(`${media}?w=9000`, 400);
+      await db.content.update({where: {id: ids[0]}, data: {status: 'ARCHIVED'}});
+      await request(`${media}?w=512`, 404);
+      await request(media, 404);
+    } finally {
+      if (previousMediaDir === undefined) delete process.env.MEDIA_LOCAL_DIR;
+      else process.env.MEDIA_LOCAL_DIR = previousMediaDir;
+      await db.mediaAsset.deleteMany({where: {id}});
+      await rm(mediaDir, {recursive: true, force: true});
+    }
   } finally {
     await app?.close();
     try {

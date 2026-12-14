@@ -27,9 +27,9 @@ function FeaturedStory({entry, locale, now, readLabel, featureLabel}: {
 }) {
   const section = sectionForKind(entry.kind);
   const cover = editorialPresentation(entry.details);
-  const media = cover.image && cover.alt.trim() ? <CoverMedia src={cover.image} alt={cover.alt} caption={cover.caption}
-    placement="feature" locale={locale} fit={cover.imageFit} priority/> : null;
   const href = articlePath(locale, entry);
+  const media = cover.image && cover.alt.trim() ? <CoverMedia src={cover.image} alt={cover.alt} caption={cover.caption}
+    placement="feature" locale={locale} fit={cover.imageFit} href={href} priority/> : null;
 
   return <article className={`published-lead homepage-feature${media ? ' homepage-feature-with-cover' : ''}`} aria-labelledby="homepage-lead-title">
     {media}

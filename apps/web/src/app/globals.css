@@ -348,12 +348,15 @@ html[lang="gu"] .homepage-feature .summary { line-height: 1.75; }
 .homepage-feature .summary:last-child { margin-bottom: 0; }
 .homepage-read-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; }
 .cover-media { position: relative; min-width: 0; align-self: start; margin: 0; }
+.cover-media-link { display: block; }
+.cover-media-link:focus-visible { position: relative; z-index: 1; outline-offset: -3px; }
 .cover-media img { display: block; width: 100%; aspect-ratio: var(--cover-ratio, 16 / 9); object-fit: contain; }
 .cover-media[data-fit="cover"] img { object-fit: cover; }
-.cover-media[data-failed] > :is(img, figcaption) { visibility: hidden; }
+.cover-media[data-failed] :is(img, figcaption) { visibility: hidden; }
 .cover-media-fallback {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -372,8 +375,7 @@ html[lang="gu"] .homepage-feature .summary { line-height: 1.75; }
   overflow-wrap: anywhere;
 }
 .cover-media-feature { --cover-ratio: 16 / 9; }
-.cover-media-article { --cover-ratio: 4 / 3; margin-block: var(--space-4) var(--space-6); }
-.cover-media-article[data-fit="cover"] { --cover-ratio: 16 / 9; }
+.cover-media-article { --cover-ratio: 16 / 9; margin-block: var(--space-4) var(--space-6); }
 .cover-media-thumbnail { --cover-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-sm); }
 .catalog-story-compact .cover-media-thumbnail { --cover-ratio: 1; }
 .catalog-story-with-cover { display: grid; grid-template-columns: clamp(68px, 10vw, 112px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
@@ -444,8 +446,8 @@ html[lang="gu"] .homepage-feature .summary { line-height: 1.75; }
   .homepage-feature-with-cover .cover-media-feature {
     grid-column: 2;
     grid-row: 1;
-    align-self: center;
-    margin: var(--space-4);
+    align-self: start;
+    margin: clamp(16px, 2.45vw, 30px);
     margin-inline-start: 0;
   }
   .homepage-feature-with-cover .homepage-feature-copy { grid-column: 1; grid-row: 1; }
