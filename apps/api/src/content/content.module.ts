@@ -1,10 +1,11 @@
 import {readMedia} from '@gsp/database';
-import {Controller, Get, Header, Module, NotFoundException, Param, ParseUUIDPipe, Query, Res} from '@nestjs/common';
+import {BadRequestException, Controller, Get, Header, Module, NotFoundException, Param, ParseUUIDPipe, Query, Res} from '@nestjs/common';
 import {ApiBadRequestResponse, ApiNotFoundResponse, ApiTags} from '@nestjs/swagger';
 import {DatabaseModule} from '../database.module';
 import {DetailParams, ListQuery, LocaleParams} from './content.dto';
 import {ContentRepository} from './content.repository';
 import {ContentService} from './content.service';
+import {coverVariant, coverWidths} from './image-variants';
 
 @ApiTags('Public content')
 @ApiBadRequestResponse({description: 'Invalid route or query parameters.'})
@@ -41,9 +42,17 @@ class MediaController {
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  async attachment(@Param('id', ParseUUIDPipe) id: string, @Res() response: MediaResponse) {
+  async attachment(@Param('id', ParseUUIDPipe) id: string, @Query('w') width: string | undefined, @Res() response: MediaResponse) {
+    if (width !== undefined && !coverWidths.has(width)) throw new BadRequestException('Unsupported image width.');
     const media = await this.repository.attachment(id);
     if (!media) throw new NotFoundException();
+    if (width !== undefined && media.mimeType.startsWith('image/')) {
+      const variant = await coverVariant(media.storageKey, media.mimeType, width);
+      if (variant) {
+        response.setHeader('Content-Type', 'image/webp');
+        return response.send(variant);
+      }
+    }
     const file = await readMedia(media.storageKey, media.mimeType).catch(() => null);
     if (!file) throw new NotFoundException();
     if (file.location) return response.redirect(302, file.location);

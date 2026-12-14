@@ -14,7 +14,9 @@ export function PublishedCard({entry, locale, now, level = 2, compact = false}: 
   const section = sectionForKind(entry.kind);
   const Heading = level === 2 ? 'h2' : 'h3';
   const {image, alt, imageFit} = editorialPresentation(entry.details);
-  const cover = image && alt.trim() ? <CoverMedia src={image} alt={alt} placement="thumbnail" locale={locale} fit={imageFit}/> : null;
+  const href = publishedPath(locale, section, entry.slug);
+  const cover = image && alt.trim() ? <CoverMedia src={image} alt={alt} placement="thumbnail" locale={locale}
+    fit={imageFit} href={href} compact={compact}/> : null;
   return <li className={`catalog-story${compact ? ' catalog-story-compact' : ''}${cover ? ' catalog-story-with-cover' : ''}`}>
     {cover}
     <div className="catalog-story-copy">
@@ -23,7 +25,7 @@ export function PublishedCard({entry, locale, now, level = 2, compact = false}: 
         <time className="meta" dateTime={entry.publishedAt}>{publicationDate(locale).format(new Date(entry.publishedAt))}</time>
         <NewPost publishedAt={entry.publishedAt} locale={locale} now={now}/>
       </div>
-      <Heading><a href={publishedPath(locale, section, entry.slug)}>{entry.title}</a></Heading>
+      <Heading><a href={href}>{entry.title}</a></Heading>
       {!compact && <p>{entry.summary}</p>}
     </div>
   </li>;
