@@ -88,7 +88,7 @@ export async function logRevision(tx: Prisma.TransactionClient, id: string, acto
 
 export async function createDraft(actor: Actor, kind: ReturnType<typeof contentKind>, draft: Draft) {
   return database().$transaction(async (tx) => {
-    const record = await tx.content.create({data: {kind, authorId: actor.id}, select: {id: true}});
+    const record = await tx.content.create({data: {kind, authorId: actor.id, experienceVersion: kind === 'ARTICLE' ? 2 : 1}, select: {id: true}});
     await writeDraft(tx, record.id, kind, draft);
     await logRevision(tx, record.id, actor.id, 'CREATED');
     return record.id;

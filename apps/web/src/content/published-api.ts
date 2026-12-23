@@ -25,6 +25,8 @@ export type PublishedCard = {
 };
 type Card = PublishedCard;
 type Detail = Card & {
+  contentId?: string;
+  experienceVersion?: number;
   seoTitle: string | null;
   seoDescription: string | null;
   paragraphs: string[];
@@ -102,3 +104,19 @@ export const getPublished = cache(async (locale: Locale, section: Section, slug:
   const result = await request<{data: Detail}>(locale, `/${kinds[section]}/${encodeURIComponent(slug)}`);
   return result?.data ?? null;
 });
+
+export const articleNavigation = cache(async (locale: Locale, section: Section, slug: string) => {
+  const result = await request<{data: {previous: Card | null; next: Card | null; related: Card[]}}>(
+    locale, `/${kinds[section]}/${encodeURIComponent(slug)}/navigation`);
+  return result?.data ?? null;
+});
+
+export async function articlePdfInfo(locale: Locale, section: Section, slug: string) {
+  const origin = process.env.CONTENT_API_ORIGIN;
+  if (!origin) return null;
+  const apiPath = `/api/v1/article/${locale}/${kinds[section]}/${encodeURIComponent(slug)}/pdf-info`;
+  try {
+    const response = await fetch(new URL(apiPath, origin), {cache: 'no-store', signal: AbortSignal.timeout(2500), redirect: 'error'});
+    return response.ok ? await response.json() as {revision: string; current: boolean} : null;
+  } catch { return null; }
+}

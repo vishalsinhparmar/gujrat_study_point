@@ -5,12 +5,13 @@ import {LanguageSwitcher} from './language-switcher';
 import {SearchDialog} from './search-dialog';
 import {publicCopy, instagramUrl, type Locale, type Section} from '@/content/public';
 import {catalogSectionPath, publishedPath} from '@/content/published-api';
+import {quizzesEnabled} from '@/content/quiz-api';
 
 const navKeys = ['home', 'jobs', 'exams', 'study', 'gk', 'schemes', 'employees', 'results'] as const;
 const facebookUrl = 'https://www.facebook.com/people/gujrati-study-point/61595529175052/';
 
 export async function SiteHeader({locale, active, activeIsParent = false, fixture = true, translatedPaths}: {
-  locale: Locale; active?: 'home' | Section; activeIsParent?: boolean; fixture?: boolean;
+  locale: Locale; active?: 'home' | 'quiz' | Section; activeIsParent?: boolean; fixture?: boolean;
   translatedPaths?: Record<Locale, string>;
 }) {
   const t = await getTranslations();
@@ -23,6 +24,8 @@ export async function SiteHeader({locale, active, activeIsParent = false, fixtur
     return <a className="nav-link" aria-current={active === key ? (activeIsParent ? 'location' : 'page') : undefined}
       href={href} key={key}>{t(`nav.${key}`)}</a>;
   });
+  if (!fixture && quizzesEnabled()) links.push(<a className="nav-link" key="quiz" href={`/${locale}/quiz`}
+    aria-current={active === 'quiz' ? 'page' : undefined}>{locale === 'gu' ? 'ક્વિઝ' : 'Quizzes'}</a>);
   const navigation = publicCopy[locale].labels.navigation;
   const social = <>
     <a className="icon-button" href={instagramUrl} target="_blank" rel="noreferrer" aria-label={t('actions.instagram')}><Instagram size={19}/></a>

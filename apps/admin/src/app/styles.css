@@ -80,3 +80,9 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .content-list li { flex-direction: column; align-items: start; }
   .row-actions { justify-content: flex-start; }
 }
+.quiz-desk-nav, .quiz-desk-fields, .quiz-desk-options { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; }
+.quiz-desk-fields > label { flex: 1 1 13rem; min-width: 0; }
+.quiz-desk-options { align-items: start; }
+.quiz-desk-options label { flex: 1 1 16rem; }
+.quiz-desk-options input[type="checkbox"], .editorial-workflow input[type="checkbox"] { width: auto; }
+.editorial-workflow { margin-block-start: 1rem; }

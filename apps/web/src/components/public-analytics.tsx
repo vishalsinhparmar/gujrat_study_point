@@ -22,7 +22,7 @@ let initialized = false;
 let granted = false;
 const views = createPageViews();
 
-function readChoice(): Choice {
+export function readChoice(): Choice {
   if (temporaryChoice !== undefined) return temporaryChoice;
   try {
     const value = localStorage.getItem(key);
@@ -32,7 +32,7 @@ function readChoice(): Choice {
   }
 }
 
-function subscribe(change: () => void) {
+export function subscribe(change: () => void) {
   const sync = (event: StorageEvent) => {
     if (event.key !== key && event.key !== null) return;
     temporaryChoice = undefined;

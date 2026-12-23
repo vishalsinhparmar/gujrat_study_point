@@ -10,7 +10,8 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
-    "verify:release": "node scripts/release-check.mjs"
+    "verify:release": "node scripts/release-check.mjs",
+    "article:pdf": "node scripts/article-pdf.mjs"
   },
   "devDependencies": {
     "turbo": "^2.6.1",

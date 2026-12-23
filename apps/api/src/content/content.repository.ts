@@ -121,11 +121,49 @@ export class ContentRepository {
     ], {isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead});
   }
 
+  async navigation({locale, kind, slug}: DetailParams, now: Date) {
+    const model = this.database.client.contentTranslation;
+    const base = {locale, kind, content: publicContent(now)};
+    const current = await model.findFirst({where: {...base, slug}, select: {
+      contentId: true, content: {select: {
+        publishedAt: true, categories: {select: {id: true}}, tags: {select: {id: true}}
+      }}
+    }});
+    if (!current?.content.publishedAt) return null;
+    const {contentId, content: {publishedAt, categories, tags}} = current;
+    const topics = [...categories.map(({id}) => ({categories: {some: {id}}})),
+      ...tags.map(({id}) => ({tags: {some: {id}}}))];
+    const adjacent = (side: 'lt' | 'gt', sort: 'asc' | 'desc') => model.findFirst({
+      where: {...base, OR: [
+        {content: {publishedAt: {[side]: publishedAt}}},
+        {content: {publishedAt}, contentId: {[side]: contentId}}
+      ]},
+      orderBy: [{content: {publishedAt: sort}}, {contentId: sort}],
+      select: cardFields
+    });
+    const [previous, next, curated, suggested] = await Promise.all([
+      adjacent('lt', 'desc'), adjacent('gt', 'asc'),
+      this.database.client.articleRelation.findMany({
+        where: {sourceId: contentId, target: {...publicContent(now), translations: {some: {locale}}}},
+        orderBy: {position: 'asc'}, take: 3,
+        select: {target: {select: {translations: {where: {locale}, select: coverCardFields}}}}
+      }),
+      model.findMany({
+        where: {...base, contentId: {not: contentId},
+          content: {...base.content, AND: topics.length ? [{OR: topics}] : undefined}},
+        select: coverCardFields, orderBy: newestFirst, take: 3
+      })
+    ]);
+    return {previous, next, related: curated.length
+      ? curated.flatMap(entry => entry.target.translations) : suggested};
+  }
+
   find({locale, slug, kind}: DetailParams, now: Date) {
     return this.database.client.contentTranslation.findFirst({
       where: {locale, kind, slug, content: publicContent(now)},
       select: {
         ...cardFields,
+        contentId: true,
         paragraphs: true,
         details: true,
         seoTitle: true,
@@ -133,6 +171,7 @@ export class ContentRepository {
         imageAlt: true,
         content: {select: {
           ...cardFields.content.select,
+          experienceVersion: true,
           translations: {select: {locale: true, slug: true}},
           sources: {
             where: {verifiedAt: {lte: now}, url: {startsWith: 'https://'}},

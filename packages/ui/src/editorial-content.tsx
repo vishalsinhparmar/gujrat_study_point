@@ -42,7 +42,7 @@ const element = (tagName: string, children: ElementContent[], properties: Elemen
   ({type: 'element', tagName, properties, children});
 const text = (value: string) => ({type: 'text', value} as const);
 
-function editorialStructure(tocLabel?: string) {
+function editorialStructure(tocLabel?: string, outlineOnly = false) {
   return (tree: Root) => {
     function format(parent: Root | Element) {
       parent.children = parent.children.flatMap((node): typeof parent.children => {
@@ -71,11 +71,21 @@ function editorialStructure(tocLabel?: string) {
       node.properties.id = id;
       headings.push(element('li', [element('a', [text(plain(node))], {href: `#${id}`})]));
     }
-    if (tocLabel && headings.length >= 3 && (plain(tree).match(/[\p{L}\p{M}\p{N}]+/gu)?.length ?? 0) >= 350) {
+    const showOutline = tocLabel && headings.length >= 3 &&
+      (outlineOnly || (plain(tree).match(/[\p{L}\p{M}\p{N}]+/gu)?.length ?? 0) >= 350);
+    if (outlineOnly) {
+      tree.children = showOutline ? [element('details', [element('summary', [text(tocLabel)]), element('ol', headings)],
+        {className: ['editorial-toc', 'article-outline'], open: true})] : [];
+    } else if (showOutline) {
       tree.children.unshift(element('nav', [element('strong', [text(tocLabel)]), element('ol', headings)],
         {className: ['editorial-toc'], ariaLabel: tocLabel}));
     }
   };
+}
+
+export function EditorialOutline({paragraphs, label}: {paragraphs: string[]; label: string}) {
+  return <Markdown skipHtml remarkPlugins={[remarkGfm]}
+    rehypePlugins={[[editorialStructure, label, true]]}>{paragraphs.join('\n\n')}</Markdown>;
 }
 
 export function EditorialImage({src, alt, caption, priority = false}: {src: string; alt: string; caption?: string; priority?: boolean}) {

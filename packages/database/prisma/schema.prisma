@@ -33,6 +33,7 @@ enum ContentStatus {
 }
 
 model Content {
+  experienceVersion Int @default(1) @db.SmallInt
   id           String               @id @default(uuid()) @db.Uuid
   kind         ContentKind
   status       ContentStatus        @default(DRAFT)
@@ -51,6 +52,12 @@ model Content {
   recruitment  Recruitment?
   exam         ExamDetails?
   document     StudyDocument?
+  articleLikes ArticleLike[]
+  articleMetrics ArticleMetricDay[]
+  metricClaims ArticleMetricClaim[]
+  linkedQuizzes Quiz[]
+  relatedFrom ArticleRelation[] @relation("ArticleRelatedFrom")
+  relatedTo ArticleRelation[] @relation("ArticleRelatedTo")
 
   @@unique([id, kind])
   @@index([status, kind, publishedAt, id])
@@ -133,6 +140,7 @@ model ContentTranslation {
   imageAlt   String?    @db.VarChar(250)
   details   Json?
   content   Content     @relation(fields: [contentId, kind], references: [id, kind], onDelete: Cascade)
+  articlePdf ArticlePdf?
 
   @@id([contentId, locale])
   @@unique([locale, kind, slug])
@@ -171,6 +179,173 @@ model MediaAsset {
   sizeBytes   Int
   createdAt   DateTime        @default(now()) @db.Timestamptz(3)
   documents   StudyDocument[]
+  articlePdf  ArticlePdf?
+}
+
+model ArticlePdf {
+  contentId  String @db.Uuid
+  locale     Locale
+  mediaId    String @unique @db.Uuid
+  revision   String @db.Char(64)
+  filename   String @db.VarChar(150)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  translation ContentTranslation @relation(fields: [contentId, locale], references: [contentId, locale], onDelete: Cascade)
+  media      MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([contentId, locale])
+}
+
+model ArticleLike {
+  contentId String @db.Uuid
+  visitor   String @db.Char(64)
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@id([contentId, visitor])
+}
+
+enum ArticleMetric {
+  VIEW
+  PDF
+}
+
+model ArticleMetricClaim {
+  contentId String @db.Uuid
+  day       DateTime @db.Date
+  metric    ArticleMetric
+  visitor   String @db.Char(64)
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@id([contentId, day, metric, visitor])
+  @@index([day])
+}
+
+model ArticleMetricDay {
+  contentId String @db.Uuid
+  day       DateTime @db.Date
+  metric    ArticleMetric
+  count     Int @default(0)
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@id([contentId, day, metric])
+}
+
+model ArticleRelation {
+  sourceId String @db.Uuid
+  targetId String @db.Uuid
+  position Int
+  source Content @relation("ArticleRelatedFrom", fields: [sourceId], references: [id], onDelete: Cascade)
+  target Content @relation("ArticleRelatedTo", fields: [targetId], references: [id], onDelete: Cascade)
+  @@id([sourceId, targetId])
+  @@unique([sourceId, position])
+  @@index([targetId])
+}
+
+enum QuizTaxonomyKind {
+  SUBJECT
+  TOPIC
+  EXAM
+}
+
+model QuizTaxonomy {
+  id String @id @default(uuid()) @db.Uuid
+  kind QuizTaxonomyKind
+  slug String @db.VarChar(120)
+  gu String @db.VarChar(160)
+  en String @db.VarChar(160)
+  parentId String? @db.Uuid
+  parent QuizTaxonomy? @relation("QuizTopics", fields: [parentId], references: [id], onDelete: Restrict)
+  topics QuizTaxonomy[] @relation("QuizTopics")
+  questions QuizQuestion[]
+  quizzes Quiz[]
+  @@unique([kind, slug])
+  @@index([parentId])
+}
+
+model QuizQuestion {
+  id String @id @default(uuid()) @db.Uuid
+  authorId String @db.Uuid
+  status ContentStatus @default(DRAFT)
+  topicId String @db.Uuid
+  topic QuizTaxonomy @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  content Json
+  originArticleId String? @db.Uuid
+  originRevision String? @db.VarChar(64)
+  version Int @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  revisions QuizQuestionRevision[]
+  @@index([topicId, status])
+  @@index([authorId, updatedAt])
+}
+
+model QuizQuestionRevision {
+  id String @id @default(uuid()) @db.Uuid
+  questionId String @db.Uuid
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  content Json
+  version Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([questionId, version])
+}
+
+model Quiz {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique @db.VarChar(120)
+  authorId String @db.Uuid
+  status ContentStatus @default(DRAFT)
+  archivedAt DateTime? @db.Timestamptz(3)
+  visibleFrom DateTime? @db.Timestamptz(3)
+  version Int @default(0)
+  draft Json
+  articleId String? @db.Uuid
+  article Content? @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  taxonomies QuizTaxonomy[]
+  editions QuizEdition[]
+  daily QuizDaily[]
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([articleId, archivedAt])
+}
+
+model QuizEdition {
+  id String @id @default(uuid()) @db.Uuid
+  quizId String @db.Uuid
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  version Int
+  snapshot Json
+  publishedAt DateTime @db.Timestamptz(3)
+  attempts QuizAttempt[]
+  @@unique([quizId, version])
+  @@index([quizId, publishedAt, version])
+}
+
+model QuizDaily {
+  day DateTime @id @db.Date
+  quizId String @db.Uuid
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  @@index([quizId])
+}
+
+enum QuizMode {
+  PRACTICE
+  TIMED
+}
+
+model QuizAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  visitor String @db.Char(64)
+  requestId String @db.Uuid
+  editionId String @db.Uuid
+  edition QuizEdition @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  locale Locale
+  mode QuizMode
+  selections Json @default("{}")
+  questionIds String[]
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  deadline DateTime? @db.Timestamptz(3)
+  submittedAt DateTime? @db.Timestamptz(3)
+  @@unique([visitor, requestId])
+  @@index([createdAt])
+  @@index([visitor, submittedAt])
 }
 
 model OfficialSource {

@@ -1,6 +1,6 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
-import {EditorialBody, editorialUrl} from '@gsp/ui';
+import {EditorialBody, EditorialOutline, editorialUrl} from '@gsp/ui';
 
 describe('CMS editorial rendering', () => {
   it('preserves the literal text and boundaries of legacy paragraphs', () => {
@@ -42,5 +42,18 @@ describe('CMS editorial rendering', () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(editorialUrl('//example.org')).toBeUndefined();
     expect(editorialUrl('https://user:secret@example.org')).toBeUndefined();
+  });
+
+  it('keeps the collapsible article outline linked to the same bilingual body anchors', () => {
+    const paragraphs = ['## નર્મદા', 'Body', '### તાપી', 'Details', '## References'];
+    const outline = renderToStaticMarkup(<EditorialOutline paragraphs={paragraphs} label="આ લેખમાં"/>);
+    const article = renderToStaticMarkup(<EditorialBody markdown paragraphs={paragraphs}/>);
+    expect(outline).toContain('<summary>આ લેખમાં</summary>');
+    expect(outline).not.toContain('<p>Body</p>');
+    expect(article).not.toContain('class="editorial-toc"');
+    for (const index of [1, 2, 3]) {
+      expect(outline).toContain(`href="#article-section-${index}"`);
+      expect(article).toContain(`id="article-section-${index}"`);
+    }
   });
 });

@@ -264,6 +264,86 @@ dialog.search-dialog { position: fixed; inset: 0; margin: 10vh auto auto; width:
 .public-detail .detail-facts dd { margin: 0; min-width: 0; white-space: pre-line; }
 .public-related .source-links li { padding: 7px 12px; }
 html[lang="gu"] .public-detail .editorial-body { line-height: 1.85; }
+
+.article-container { max-width: 76rem; }
+.article-layout { display: grid; gap: clamp(18px, 4vw, 44px); align-items: start; }
+.article-sidebar { min-width: 0; }
+.article-sidebar .public-related { margin-block-start: 0; }
+.article-desktop-outline, .article-print-brand, .article-print-revision { display: none; }
+.article-outline summary { cursor: pointer; font-weight: 700; min-height: 36px; }
+.article-outline ol { max-height: min(46vh, 24rem); overflow: auto; overscroll-behavior: contain; }
+.article-outline a { display: inline-block; padding-block: .2em; }
+.article-mobile-outline { margin-block-end: 1rem; }
+.article-action-row, .article-neighbors { display: flex; flex-wrap: wrap; gap: .5rem; }
+.article-action-row button, .article-action-row a, .article-back-top {
+  display: inline-flex; align-items: center; gap: .45em; min-height: 44px; max-width: 100%;
+}
+.article-action-row [aria-pressed="true"] { color: var(--color-red); background: var(--color-soft); }
+.article-count { display: inline-flex; align-items: center; gap: .35rem; color: var(--color-muted); padding-block: .45rem; }
+.article-extras .article-action-row:not(:empty) { margin-block-end: .5rem; }
+.article-actions p[role="status"]:empty { display: none; }
+.article-copy-link { width: 100%; margin-block-start: .5rem; }
+.article-neighbors { margin-block-start: 1.25rem; }
+.article-neighbors a { flex: 1 1 12rem; border-block-start: 1px solid var(--color-border); padding-block: .6rem; }
+.article-neighbors strong { display: block; }
+.article-reading-progress { position: fixed; z-index: 3; top: 0; inset-inline: 0; height: 3px; pointer-events: none; }
+.article-reading-progress span {
+  display: block; height: 100%; background: var(--color-red); transform: scaleX(var(--reading-progress, 0)); transform-origin: left;
+}
+.article-back-top { color: var(--color-red); }
+.quiz-filters, .quiz-player { margin-block: 1.25rem; }
+.quiz-player { max-width: 52rem; }
+.quiz-catalog-card { border-block-start: 1px solid var(--color-border); padding-block: 1rem; }
+.quiz-catalog-card h2 { margin-block: 0 .45rem; }
+.quiz-progress { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; margin-block-end: 1rem; }
+.quiz-progress progress { width: 100%; height: .65rem; accent-color: var(--color-red); }
+.quiz-progress [role="timer"] { font-variant-numeric: tabular-nums; font-weight: 700; }
+.quiz-question-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-end: 1rem; }
+.quiz-question-nav button { background: white; border: 1px solid var(--color-border); min-width: 44px; min-height: 44px; cursor: pointer; }
+.quiz-question-nav [data-answered="true"] { background: #e8f1ea; color: #245439; }
+.quiz-question-nav [aria-current="step"] { outline: 2px solid var(--color-red); outline-offset: -2px; }
+.quiz-options { min-width: 0; border: 1px solid var(--color-border); border-top: 3px solid var(--color-red); margin: 1rem 0; }
+.quiz-options legend { font-family: var(--font-heading); font-size: 1.25rem; padding: 0 .5rem; }
+.quiz-options label { display: flex; gap: .6rem; align-items: center; min-height: 48px; padding: .65rem; border-block-end: 1px solid var(--color-border); }
+.quiz-options label:has(input:checked) { background: var(--color-soft); }
+.quiz-score { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1px; background: var(--color-border); border: 1px solid var(--color-border); }
+.quiz-score div { padding: .65rem; background: var(--color-ivory); }
+.quiz-score dd { font-weight: 750; font-size: 1.3rem; margin: 0; }
+.quiz-review { border-block-end: 1px solid var(--color-border); padding-block: .65rem; overflow-wrap: anywhere; }
+.quiz-review summary { min-height: 44px; cursor: pointer; }
+.quiz-review summary span { display: inline-block; margin-inline-start: .45rem; padding: .13em .45em; background: var(--color-soft); font-size: .85em; }
+.quiz-review summary [data-result="correct"] { color: #245439; background: #e8f1ea; }
+.quiz-review summary [data-result="incorrect"] { color: #812d2b; background: #f9eae7; }
+@media (min-width: 960px) {
+  .article-layout { grid-template-columns: minmax(0, 44rem) minmax(13rem, 1fr); }
+  .article-mobile-outline { display: none; }
+  .article-desktop-outline { display: block; margin-block-end: 1rem; }
+}
+@page { size: A4; margin: 14mm; }
+@media print {
+  body:has(.print-article) > :not(main), body:has(.print-article) .no-article-print { display: none !important; }
+  body:has(.print-article) { background: white; color: black; }
+  body:has(.print-article) .main, .article-container { padding: 0; width: auto; max-width: none; margin: 0; }
+  .article-layout { display: block; }
+  .print-article { width: auto; max-width: none; font-size: 10.5pt; }
+  .print-article .public-title { font-size: 24pt; }
+  .print-article .article-print-brand { display: flex; gap: 10px; align-items: center; margin-block-end: 12pt; }
+  .article-print-brand svg { width: 32pt; height: 32pt; }
+  .article-print-brand a { display: block; }
+  .article-print-revision { display: block; font: 8pt monospace; }
+  .print-article h1, .print-article h2, .print-article h3, .print-article h4 { break-after: avoid; }
+  .print-article p, .print-article li { orphans: 2; widows: 2; }
+  .print-article .cover-media, .print-article figure, .print-article tr { break-inside: avoid; }
+  .print-article .cover-media img, .print-article .editorial-image img {
+    height: auto; max-height: 112mm; width: 100%; aspect-ratio: auto; object-fit: contain;
+  }
+  .print-article .editorial-table { overflow: visible; }
+  .print-article .editorial-table table {
+    min-width: 0; width: 100%; table-layout: fixed; white-space: normal; overflow-wrap: anywhere; font-size: 9pt;
+  }
+  .print-article .editorial-table th, .print-article .editorial-table td { min-width: 0; padding: 4px 5px; white-space: normal; }
+  .print-article thead { display: table-header-group; }
+}
 @media (max-width: 400px) {
   .detail-facts > div { grid-template-columns: 1fr; gap: 3px; }
 }
