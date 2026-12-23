@@ -51,6 +51,18 @@ Use the checked-in templates for [Admin](apps/admin/.env.example), [API](apps/ap
 
 On Railway, connect a private Storage Bucket to the Admin and API with service reference variables. Set `MEDIA_S3_ENDPOINT`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, and `MEDIA_S3_REGION` from that bucket. The web service uses its existing `CONTENT_API_ORIGIN`. The API checks publication before issuing a signed URL that expires after 60 seconds.
 
+## Article PDFs and quizzes
+
+Apply the additive database migrations before starting the updated applications. Develop against an isolated local database and local media directory. Set the same server-only `GSP_INTERACTION_SECRET` (at least 32 random characters) in Web and API to enable real engagement and the public quiz player. Keep the configured Admin `PUBLIC_SITE_ORIGIN` pointed at that environment's Web service. Article reading, browser printing, and direct PDF delivery work with engagement disabled.
+
+For an eligible published item, open **Article PDF** in the editorial desk. Select the Gujarati or English panel, use **Print / Save as PDF**, and choose your browser's PDF destination. Upload the file to the same panel and check the visible revision marker. A published change invalidates only affected PDF revisions. The public page keeps the print action available. A verified current PDF adds a separate download. The download count measures opted-in, deduplicated handoffs to the file. The browser does not report print saves.
+
+For optional local generation, install `playwright-core` on your development machine or point `GSP_PLAYWRIGHT_MODULE` at its installed entry point. Set `GSP_CHROME_PATH` to the local Chrome/Chromium executable if needed. Run `corepack pnpm article:pdf --url <canonical-article-url> --out ./exports`. Add `--local` for an isolated loopback URL and `--asset-origin https://<approved-media-host>` only for a required trusted image origin. Review the PDF and its revision manifest before uploading in Admin.
+
+In **Quiz desk**, create subjects, topics and exam classifications, then draft or import questions. An editor must verify both translations, the answer and official reference to publish a question. Build a quiz from approved questions, select its classifications, add a linked published article if useful, and submit the quiz for review. Publishing creates a frozen edition. Set a **Daily quiz** for a Gujarat calendar date. Guest attempts use the existing API and database with no student account.
+
+For release and operational checks, see [educational expansion](docs/EDUCATIONAL_EXPANSION.md).
+
 ## Brand asset note
 
 The clean source logo was not present in the supplied workspace. The prototype uses a provisional open-book SVG based on the visual reference. Replace it with the approved original asset before production.

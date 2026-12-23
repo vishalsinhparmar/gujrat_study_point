@@ -55,6 +55,16 @@ export class ContentService {
     return {data: entries.map(({kind, slug, content}) => ({kind, slug, updatedAt: content.updatedAt, translations: content.translations}))};
   }
 
+  async navigation(params: DetailParams) {
+    const selection = await this.repository.navigation(params, new Date());
+    if (!selection) throw new NotFoundException();
+    return {data: {
+      previous: selection.previous ? card(selection.previous) : null,
+      next: selection.next ? card(selection.next) : null,
+      related: selection.related.map(cardWithCover)
+    }};
+  }
+
   async get(params: DetailParams) {
     const now = new Date();
     const row = await this.repository.find(params, now);

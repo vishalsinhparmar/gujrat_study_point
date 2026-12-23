@@ -6,6 +6,7 @@ import {DetailParams, ListQuery, LocaleParams} from './content.dto';
 import {ContentRepository} from './content.repository';
 import {ContentService} from './content.service';
 import {coverVariant, coverWidths} from './image-variants';
+import {ArticleInteractions} from './article-interactions';
 
 @ApiTags('Public content')
 @ApiBadRequestResponse({description: 'Invalid route or query parameters.'})
@@ -32,6 +33,11 @@ class ContentController {
   @ApiNotFoundResponse({description: 'No published translation matches the requested URL.'})
   detail(@Param() params: DetailParams) {
     return this.service.get(params);
+  }
+
+  @Get(':locale/:kind/:slug/navigation')
+  navigation(@Param() params: DetailParams) {
+    return this.service.navigation(params);
   }
 }
 
@@ -70,7 +76,7 @@ type MediaResponse = {
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [ContentController, MediaController],
+  controllers: [ContentController, MediaController, ArticleInteractions],
   providers: [ContentRepository, ContentService]
 })
 export class ContentModule {}

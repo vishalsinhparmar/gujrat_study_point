@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {mediaStorageMode, sourcedKinds} from '@gsp/database';
+import {findPdfPublication, mediaStorageMode, publicationPdfRevision, publicContent, sourcedKinds} from '@gsp/database';
 import {EditorialBody, EditorialImage, editorialPresentation} from '@gsp/ui';
 import {ContentEditor} from '@/components/content-editor';
 import {VisibilityControl} from '@/components/visibility-control';
@@ -11,6 +11,8 @@ import {changeHomepageFeature, changeStatus, removeDraft, saveItem} from '@/lib/
 import {canEditContent, deletableDraft, publicationHistory, scope, statusLabel, visibilityAction, workflow} from '@/lib/editorial';
 import {reviewRequirements, uuidPattern} from '@/lib/editorial-input';
 import {requireUser} from '@/lib/session';
+import {publishArticleExperience} from '@/lib/article-experience';
+import {saveRelatedArticles} from '@/lib/article-relations';
 
 const format = new Intl.DateTimeFormat('en-IN', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'});
 const publicSections = {
@@ -39,7 +41,7 @@ function inputTime(date?: Date | null) {
 
 export default async function EditItem({params, searchParams}: {
   params: Promise<{id: string}>;
-  searchParams: Promise<{error?: string; saved?: string; visibility?: string; edit?: string; attachment?: string}>;
+  searchParams: Promise<{error?: string; saved?: string; visibility?: string; edit?: string; attachment?: string; pdf?: string; experience?: string}>;
 }) {
   const user = await requireUser();
   const {id} = await params;
@@ -59,7 +61,7 @@ export default async function EditItem({params, searchParams}: {
     user.role === 'AUTHOR' ? null : db.homepageFeature.findUnique({where: {id: 1}, select: {contentId: true}})
   ]);
   if (!record) notFound();
-  const {saved, error, visibility, edit, attachment} = await searchParams;
+  const {saved, error, visibility, edit, attachment, pdf} = await searchParams;
   const allowEdit = canEditContent(record.status, user.role);
   const editable = allowEdit && (record.status === 'DRAFT' || edit === '1');
   const scheduled = record.status === 'PUBLISHED' && record.publishedAt && record.publishedAt > new Date();
@@ -79,6 +81,13 @@ export default async function EditItem({params, searchParams}: {
     (!sourcedKinds.includes(record.kind) || record.sources.some(({url, verifiedAt}) => url.startsWith('https://') && verifiedAt <= new Date()))
     ? publicOrigin() : undefined;
   const featured = home?.contentId === id;
+  const publishedTranslations = record.status === 'PUBLISHED' && !scheduled && user.role !== 'AUTHOR'
+    ? await Promise.all(record.translations.map(({locale}) => findPdfPublication(db, locale, {contentId: id}))) : [];
+  const [related, availableRelated] = publishedTranslations.some(Boolean) ? await Promise.all([
+    db.articleRelation.findMany({where: {sourceId: id}, orderBy: {position: 'asc'}}),
+    db.content.findMany({where: {id: {not: id}, ...publicContent(new Date())}, orderBy: {publishedAt: 'desc'}, take: 150,
+      select: {id: true, translations: {select: {title: true, locale: true}}}})
+  ]) : [[], []];
   const canFeature = Boolean(home && record.status === 'PUBLISHED' && record.publishedAt && !scheduled);
 
   const shared = storedDetails(record.translations[0]?.details).shared;
@@ -169,6 +178,69 @@ export default async function EditItem({params, searchParams}: {
             <button type="submit">Upload attachment</button>
           </form> : <p className="muted">File storage is unavailable.</p>}
       </section>}
+      {record.kind === 'ARTICLE' && user.role !== 'AUTHOR' && <section className="section" id="article-experience">
+        <h2>Article experience</h2>
+        <p>{record.experienceVersion === 2 ? 'Version 2 ? Educational article' : 'Version 1 ? Original article'}</p>
+        {record.experienceVersion === 1 && <Link href={'?experience=preview#article-experience'}>Preview Version 2</Link>}
+        {record.experienceVersion === 1 && (await searchParams).experience === 'preview' && <>
+          <div className="translation-grid">{record.translations.map(item => <article key={item.locale} className="preview" lang={item.locale}>
+            <h3>{item.title}</h3><p>{item.summary}</p>
+            <EditorialBody paragraphs={item.paragraphs} markdown={editorialPresentation(item.details).markdown}
+              tocLabel={item.locale === 'gu' ? '? ??????' : 'In this article'}/>
+          </article>)}</div>
+          <p>Version 2 adds article tools, related reading and any quizzes explicitly linked to the article.</p>
+          <form action={publishArticleExperience}>
+            <input type="hidden" name="id" value={record.id}/>
+            <input type="hidden" name="version" value={record.editorVersion}/>
+            <button>Apply Version 2</button>
+          </form>
+        </>}
+      </section>}
+      {record.experienceVersion === 2 && publishedTranslations.some(Boolean) && <section id="article-pdf" className="section">
+        <h2>Article PDF</h2>
+        <p>Print the published page and save it to your device. Upload a PDF for the same language and revision.</p>
+        {pdf === 'saved' && <p role="status" className="notice">PDF settings saved.</p>}
+        {pdf && pdf !== 'saved' && <p role="alert" className="notice error">{pdf === 'changed'
+          ? 'The published article changed. Open the current print view and try again.'
+          : pdf === 'invalid' ? 'Choose a valid PDF up to 8 MB.' : 'File storage is unavailable.'}</p>}
+        <div className="translation-grid">{publishedTranslations.flatMap(item => {
+          if (!item) return [];
+          const revision = publicationPdfRevision(item);
+          const currentPdf = item.articlePdf?.revision === revision;
+          const publicUrl = website ? `${website}/${item.locale}/published/${publicSections[record.kind]}/${encodeURIComponent(item.slug)}` : '';
+          return <div key={item.locale} className="preview">
+            <h3>{item.locale === 'gu' ? 'Gujarati' : 'English'}</h3>
+            <p className="badge">{currentPdf ? 'Current PDF' : item.articlePdf ? 'Outdated PDF' : 'Print only'}</p>
+            <p><strong>Published revision </strong><code>{revision}</code></p>
+            {item.articlePdf && <p>{item.articlePdf.filename} · {Math.ceil(item.articlePdf.media.sizeBytes / 1024)} KB</p>}
+            {publicUrl && <p><a href={`${publicUrl}?print=1#article-print`} target="_blank" rel="noopener noreferrer">Print / Save as PDF</a>
+              {currentPdf && <> · <a href={`${website}/api/articles/${item.locale}/${record.kind}/${encodeURIComponent(item.slug)}/pdf`}
+                target="_blank" rel="noopener noreferrer">Open current PDF</a></>}</p>}
+            {mediaStorageMode() && <form method="post" action={`/content/${id}/article-pdf`} encType="multipart/form-data" className="stack">
+              <input type="hidden" name="locale" value={item.locale}/><input type="hidden" name="revision" value={revision}/>
+              <label>PDF for this revision<input type="file" name="file" accept="application/pdf" required/></label>
+              <button type="submit">{item.articlePdf ? 'Replace PDF' : 'Upload PDF'}</button>
+              {item.articlePdf && <button className="secondary" type="submit" name="action" value="remove" formNoValidate>Remove PDF</button>}
+            </form>}
+          </div>;
+        })}</div>
+      </section>}
+      {record.experienceVersion === 2 && publishedTranslations.some(Boolean) && <section id="related-reading" className="section">
+        <h2>Related reading</h2>
+        <p>Choose up to three published entries. Readers only see entries available in their language.</p>
+        <form action={saveRelatedArticles.bind(null, id)} className="stack">
+          <input type="hidden" name="version" value={record.editorVersion}/>
+          {['first', 'second', 'third'].map((position, index) => <label key={position}>Related entry {index + 1}
+            <select name={position} defaultValue={related[index]?.targetId ?? ''}>
+              <option value="">Automatic suggestions when no entries are selected</option>
+              {related[index] && !availableRelated.some(item => item.id === related[index].targetId) &&
+                <option value={related[index].targetId}>Previously selected entry</option>}
+              {availableRelated.map(item => <option key={item.id} value={item.id}>{item.translations.find(t => t.locale === 'gu')?.title ??
+                item.translations[0]?.title ?? 'Untitled'}</option>)}
+            </select></label>)}
+          <button>Save related reading</button>
+        </form>
+      </section>}
       {!!record.translations.length && <section className="section">
         <h2>Private preview</h2>
         {website && <p className="muted">Open the public article to see the website layout.</p>}
@@ -176,6 +248,8 @@ export default async function EditItem({params, searchParams}: {
           {record.translations.map((item) => <article className="preview" key={item.locale} lang={item.locale}>
             {website && <a href={`${website}/${item.locale}/published/${publicSections[record.kind]}/${encodeURIComponent(item.slug)}`}
               target="_blank" rel="noopener noreferrer">{item.locale === 'gu' ? 'વેબસાઇટ પર ખોલો' : 'Open on website'}</a>}
+            {website && <p><a href={`${website}/${item.locale}/published/${publicSections[record.kind]}/${encodeURIComponent(item.slug)}?print=1#article-print`}
+              target="_blank" rel="noopener noreferrer">{item.locale === 'gu' ? 'પ્રિન્ટ / PDF સાચવો' : 'Print / Save as PDF'}</a></p>}
             <h3>{item.title}</h3><p className="muted">{item.summary}</p>
             {profile.localized.some(({id}) => storedDetails(item.details).localized[id]) && <dl className="editor-facts">
               {profile.localized.map((spec) => {

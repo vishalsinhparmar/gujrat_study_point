@@ -4,6 +4,7 @@ import {SkipThrottle, ThrottlerGuard, ThrottlerModule} from '@nestjs/throttler';
 import {ApiTags} from '@nestjs/swagger';
 import {ContentModule} from './content/content.module';
 import {DatabaseModule, DatabaseService} from './database.module';
+import {QuizController} from './quiz/quiz.controller';
 
 @ApiTags('Health')
 @Controller({path: 'health', version: '1'})
@@ -36,6 +37,6 @@ class HealthController {
 @Module({
   imports: [DatabaseModule, ContentModule, ThrottlerModule.forRoot([{ttl: 60_000, limit: 120}])],
   providers: [{provide: APP_GUARD, useClass: ThrottlerGuard}],
-  controllers: [HealthController]
+  controllers: [HealthController, QuizController]
 })
 export class AppModule {}

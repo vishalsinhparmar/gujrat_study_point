@@ -3,20 +3,23 @@ import {Suspense} from 'react';
 import {notFound} from 'next/navigation';
 import {hasLocale} from 'next-intl';
 import {setRequestLocale} from 'next-intl/server';
-import {Container, EditorialBody, editorialPresentation, readingMinutes, StatusBadge} from '@gsp/ui';
+import {BrandMark, Container, EditorialBody, EditorialOutline, editorialPresentation, readingMinutes, StatusBadge} from '@gsp/ui';
 import {CoverMedia} from '@/components/cover-media';
 import {SiteHeader} from '@/components/site-header';
-import {SiteFooter} from '@/components/site-footer';
 import {SharePage} from '@/components/share-page';
+import {SiteFooter} from '@/components/site-footer';
+import {ArticleActions, ArticleProgress} from '@/components/article-actions';
+import {ArticleEngagement} from '@/components/article-engagement';
 import {JsonLd} from '@/components/json-ld';
 import {NewPost} from '@/components/new-post';
 import {publicationDate, PublishedCard} from '@/components/published-card';
 import {publishedEditorial, PublishedFacts} from '@/components/published-facts';
 import {routing} from '@/i18n/routing';
 import {publicCopy, sections, type Locale, type Section} from '@/content/public';
-import {catalogSectionPath, getPublished, isPublishedCatalogEnabled, kinds, listPublished, publishedPath} from '@/content/published-api';
+import {articleNavigation, articlePdfInfo, catalogSectionPath, getPublished, isPublishedCatalogEnabled, kinds, listPublished, publishedPath} from '@/content/published-api';
 import {canIndex, pageRobots, shareMetadata, siteOrigin} from '@/content/seo';
 import {ContentSkeleton} from '@/components/content-skeleton';
+import {quizCatalog, quizzesEnabled} from '@/content/quiz-api';
 
 type Query = Record<string, string | string[] | undefined>;
 type Props = {
@@ -156,7 +159,50 @@ async function Catalog({locale, query, section}: {locale: Locale; query: Query; 
   );
 }
 
-async function RelatedReading({locale, query, slug, kind, now}: {
+async function RelatedReading({locale, query, slug, section, now}: {
+  locale: Locale; query: URLSearchParams; slug: string; section: Section; now: Date;
+}) {
+  const navigation = await articleNavigation(locale, section, slug).catch(() => null);
+  const related = navigation?.related.length ? navigation.related : (await listPublished(locale, query).catch(() => null))?.data
+    .filter((item) => item.slug !== slug || item.kind !== kinds[section]).slice(0, 3) ?? [];
+  const gu = locale === 'gu';
+  if (!related.length && !navigation?.previous && !navigation?.next) return null;
+  return <section className="public-related no-article-print">
+    {!!related.length && <><h2>{gu ? 'સંબંધિત વાંચન' : 'Related reading'}</h2>
+    <ul className="editorial-cards">{related.map((entry) =>
+      <PublishedCard key={`${entry.kind}/${entry.slug}`} entry={entry} locale={locale} now={now} level={3} compact/>
+    )}</ul></>}
+    {(navigation?.previous || navigation?.next) && <nav className="article-neighbors" aria-label={gu ? 'અન્ય લેખો' : 'Other articles'}>
+      {navigation.previous && <a href={publishedPath(locale, section, navigation.previous.slug)} rel="prev">
+        <strong>{gu ? 'પાછલો લેખ' : 'Previous article'}</strong>{navigation.previous.title}
+      </a>}
+      {navigation.next && <a href={publishedPath(locale, section, navigation.next.slug)} rel="next">
+        <strong>{gu ? 'આગળનો લેખ' : 'Next article'}</strong>{navigation.next.title}
+      </a>}
+    </nav>}
+  </section>;
+}
+
+async function ArticleExtras({locale, section, slug}: {locale: Locale; section: Section; slug: string}) {
+  const pdf = await articlePdfInfo(locale, section, slug);
+  return <div className="article-extras" data-article-pdf-revision={pdf?.revision}>
+    <ArticleEngagement locale={locale} endpoint={`/api/articles/${locale}/${kinds[section]}/${encodeURIComponent(slug)}`}
+      download={!!pdf?.current} enabled={(process.env.GSP_INTERACTION_SECRET?.length ?? 0) >= 32}/>
+    {pdf && <p className="article-print-revision">{locale === 'gu' ? 'PDF આવૃત્તિ' : 'PDF revision'} · {pdf.revision.slice(0, 12)}</p>}
+  </div>;
+}
+
+async function LinkedQuizzes({locale, id}: {locale: Locale; id: string}) {
+  if (!quizzesEnabled()) return null;
+  const linked = await quizCatalog(locale, new URLSearchParams({article: id}));
+  if (!linked?.quizzes.length) return null;
+  return <section className="public-related no-article-print">
+    <h2>{locale === 'gu' ? 'આ લેખની ક્વિઝ' : 'Practice quizzes for this article'}</h2>
+    <ul>{linked.quizzes.map(quiz => <li key={quiz.slug}><a href={`/${locale}/quiz/${quiz.slug}`}>{quiz.title}</a></li>)}</ul>
+  </section>;
+}
+
+async function LegacyRelatedReading({locale, query, slug, kind, now}: {
   locale: Locale; query: URLSearchParams; slug: string; kind: string; now: Date;
 }) {
   const related = (await listPublished(locale, query).catch(() => null))?.data
@@ -197,6 +243,9 @@ export default async function PublishedPage({params, searchParams}: Props) {
     return href ? [{...source, href, host: new URL(href).hostname}] : [];
   }) ?? [];
   const origin = siteOrigin();
+  const enhanced = detail?.experienceVersion === 2;
+  const articlePath = page.kind === 'detail' ? publishedPath(locale, page.section, page.slug) : '';
+  const articleUrl = origin && articlePath ? new URL(articlePath, origin).href : undefined;
   const structured = origin && canIndex() && page.kind === 'detail' && detail?.recruitment?.status !== 'expired';
   const translatedPaths = page.kind === 'detail'
     ? {gu: page.languages.gu ?? publishedPath('gu'), en: page.languages.en ?? publishedPath('en')}
@@ -231,16 +280,94 @@ export default async function PublishedPage({params, searchParams}: Props) {
         ]
       }}/>}
       <main className="main" id="main" tabIndex={-1}>
-        <Container className="public-container">
-          <nav className="public-breadcrumb" aria-label={labels.breadcrumb}>
+        <Container className={enhanced ? 'public-container article-container' : 'public-container'}>
+          <nav className={enhanced ? "public-breadcrumb no-article-print" : "public-breadcrumb"} aria-label={labels.breadcrumb}>
             <a href={`/${locale}`}>{labels.home}</a>
             {page.kind === 'detail' && <a href={catalogSectionPath(locale, page.section)}>{copy.sections[page.section]}</a>}
             <span aria-current="page">{title}</span>
           </nav>
-          {detail && page.section && <div className="story-kicker">
+          {detail && page.section && <div className={enhanced ? "story-kicker no-article-print" : "story-kicker"}>
             <a className="eyebrow" href={catalogSectionPath(locale, page.section)}>{copy.sections[page.section]}</a>
             <NewPost publishedAt={detail.publishedAt} locale={locale} now={now}/>
           </div>}
+          {enhanced && detail && page.kind === 'detail' ? (
+            <div className="article-layout">
+            <article className="public-detail print-article">
+              <header className="article-intro">
+                <div className="article-print-brand"><BrandMark/><div><strong>{gu ? 'ગુજરાતી સ્ટડી પોઇન્ટ' : 'Gujarati Study Point'}</strong>
+                  <span>{articleUrl ? <a href={articleUrl}>{new URL(articleUrl).hostname}</a> : 'gujratistudypoint.in'}</span></div></div>
+                <h1 className="public-title">{title}</h1>
+                <p className="summary">{detail.summary}</p>
+                <ul className="article-metadata meta">
+                  {byline && <li>{byline}</li>}
+                  <li>{labels.publishedOn} <time dateTime={detail.publishedAt}>{publishedDate}</time></li>
+                  {updatedDate && updatedDate !== publishedDate && <li className="no-article-print">{gu ? 'અપડેટ' : 'Updated'} <time dateTime={detail.updatedAt}>{updatedDate}</time></li>}
+                  {minutes && <li>{number.format(minutes)} {gu ? 'મિનિટનું વાંચન' : 'min read'}</li>}
+                </ul>
+                <Suspense fallback={null}><ArticleExtras locale={locale} section={page.section} slug={page.slug}/></Suspense>
+                <ArticleActions locale={locale} title={title} path={articlePath} canonical={articleUrl} autoPrint={query.print === '1'}/>
+              </header>
+              {presentation.markdown && <div className="article-mobile-outline no-article-print">
+                <EditorialOutline paragraphs={detail.paragraphs} label={gu ? 'આ લેખમાં' : 'In this article'}/>
+              </div>}
+              {presentation.image && presentation.alt.trim() && <CoverMedia src={presentation.image} alt={presentation.alt}
+                caption={presentation.caption} placement="article" locale={locale} fit={presentation.imageFit}/>}
+              {detail.translations.length < 2 && <p className="public-empty">{labels.missingTranslation}</p>}
+              {detail.recruitment && <dl className="detail-facts">
+                {detail.recruitment.vacancies !== null && <div><dt>{labels.vacancies}</dt><dd>{number.format(detail.recruitment.vacancies)}</dd></div>}
+                {detail.recruitment.deadline && <div><dt>{labels.deadline}</dt><dd><time dateTime={detail.recruitment.deadline}>{date.format(new Date(detail.recruitment.deadline))}</time></dd></div>}
+                <div><dt>{labels.status}</dt><dd><StatusBadge tone={detail.recruitment.status === 'open' ? 'open' : 'neutral'}>{labels.recruitmentStatus[detail.recruitment.status]}</StatusBadge></dd></div>
+              </dl>}
+              {detail.exam?.examAt && <dl className="detail-facts"><div><dt>{gu ? 'પરીક્ષાની તારીખ' : 'Exam date'}</dt><dd><time dateTime={detail.exam.examAt}>{date.format(new Date(detail.exam.examAt))}</time></dd></div></dl>}
+              <PublishedFacts details={detail.details} locale={locale}/>
+              {(notification || application) && <ul className="public-tags">
+                {notification && <li><a href={notification} rel="noopener noreferrer">{labels.officialNotice}</a></li>}
+                {application && <li><a href={application} rel="noopener noreferrer">{labels.officialApplication}</a></li>}
+              </ul>}
+              <EditorialBody paragraphs={detail.paragraphs} markdown={presentation.markdown}
+                tableLabel={gu ? 'સ્ક્રોલ કરી શકાય તેવું કોષ્ટક' : 'Scrollable table'}/>
+              {detail.document?.id && <section className="public-related">
+                <h2>{gu ? 'જોડાણ' : 'Attachment'}</h2>
+                {detail.document.mimeType.startsWith('image/') ? (
+                  // The same-origin media route checks publication before serving the original image.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/${locale}/media/${detail.document.id}`} alt={gu ? 'આ લેખ સાથે જોડાયેલ ફોટો' : 'Photo attached to this article'}
+                    className="public-attachment-image" loading="lazy" decoding="async"/>
+                ) : detail.document.mimeType === 'application/pdf' && (
+                  <a href={`/${locale}/media/${detail.document.id}`}>{gu ? 'PDF ડાઉનલોડ કરો' : 'Download PDF'}</a>
+                )}
+              </section>}
+              {!!detail.categories.length && <ul aria-label={labels.category} className="public-tags no-article-print">
+                {detail.categories.map(({name, slug}) => <li key={slug}><a href={`${publishedPath(locale)}?${new URLSearchParams({topic: slug})}`}>{name}</a></li>)}
+              </ul>}
+              {!!detail.tags.length && <ul aria-label={labels.tag} className="public-tags no-article-print">
+                {detail.tags.map(({name, slug}) => <li key={slug}><a href={`${publishedPath(locale)}?${new URLSearchParams({tag: slug})}`}>{name}</a></li>)}
+              </ul>}
+              {sources.length > 0 && <section className="public-related">
+                <h2>{labels.sources}</h2>
+                <ul className="source-links">{sources.map((source, index) => <li key={source.url}>
+                  <a href={source.href} rel="noopener noreferrer" className="source-link"><span>{
+                    typeof presentation.sourceTitles[source.url] === 'string' ? String(presentation.sourceTitles[source.url]) :
+                      source.href === notification ? labels.officialNotice : source.href === application ? labels.officialApplication :
+                        `${gu ? 'સત્તાવાર સંદર્ભ' : 'Official source'} ${number.format(index + 1)}`
+                  }</span>
+                    <bdi>{source.host}</bdi></a>
+                  <p className="meta">{labels.verifiedOn} <time dateTime={source.verifiedAt}>{date.format(new Date(source.verifiedAt))}</time></p>
+                </li>)}</ul>
+              </section>}
+              {detail.contentId && <Suspense fallback={null}><LinkedQuizzes locale={locale} id={detail.contentId}/></Suspense>}
+              <ArticleProgress locale={locale}/>
+            </article>
+            <aside className="article-sidebar no-article-print">
+              {presentation.markdown && <div className="article-desktop-outline">
+                <EditorialOutline paragraphs={detail.paragraphs} label={gu ? 'આ લેખમાં' : 'In this article'}/>
+              </div>}
+              {relatedQuery && <Suspense fallback={<ContentSkeleton locale={locale} variant="related"/>}>
+                <RelatedReading locale={locale} query={relatedQuery} slug={detail.slug} section={page.section} now={now}/>
+              </Suspense>}
+            </aside>
+            </div>
+          ) : <>
           <h1 className="public-title">{title}</h1>
           {detail ? (
             <article className="public-detail">
@@ -300,12 +427,13 @@ export default async function PublishedPage({params, searchParams}: Props) {
               </section>}
               <SharePage label={labels.share} copied={labels.copied} failed={labels.copyError}/>
               {relatedQuery && <Suspense fallback={<ContentSkeleton locale={locale} variant="related"/>}>
-                <RelatedReading locale={locale} query={relatedQuery} slug={detail.slug} kind={detail.kind} now={now}/>
+                <LegacyRelatedReading locale={locale} query={relatedQuery} slug={detail.slug} kind={detail.kind} now={now}/>
               </Suspense>}
             </article>
           ) : <Suspense fallback={<ContentSkeleton locale={locale}/>}>
             <Catalog locale={locale} query={query} section={page.section}/>
           </Suspense>}
+          </>}
         </Container>
       </main>
       <SiteFooter locale={locale} fixture={false}/>
