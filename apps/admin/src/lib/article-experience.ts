@@ -1,6 +1,7 @@
 'use server';
 
 import {redirect} from 'next/navigation';
+import {educationalExperienceKinds} from '@gsp/database';
 import {database} from './database';
 import {uuidPattern} from './editorial-input';
 import {requireUser} from './session';
@@ -12,7 +13,7 @@ export async function publishArticleExperience(form: FormData) {
   if (user.role === 'AUTHOR' || typeof id !== 'string' || !uuidPattern.test(id) ||
       typeof version !== 'string' || !/^\d{1,8}$/.test(version)) redirect('/');
   const db = database();
-  const where = {id, kind: 'ARTICLE' as const, experienceVersion: 1, editorVersion: Number(version)};
+  const where = {id, kind: {in: [...educationalExperienceKinds]}, experienceVersion: 1, editorVersion: Number(version)};
   const saved = await db.$transaction(async tx => {
     const current = await tx.content.findFirst({where, select: {updatedAt: true}});
     if (!current) return false;
