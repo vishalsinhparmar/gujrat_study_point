@@ -1,5 +1,9 @@
 import {ContentKind, ContentStatus, type Prisma} from './generated/client';
 
+export const educationalExperienceKinds: readonly ContentKind[] = [
+  ContentKind.ARTICLE, ContentKind.EXAM
+];
+
 export const sourcedKinds: readonly ContentKind[] = [
   ContentKind.JOB, ContentKind.EXAM, ContentKind.RESULT, ContentKind.SCHEME
 ];

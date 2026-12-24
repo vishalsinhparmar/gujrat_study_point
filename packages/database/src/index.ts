@@ -3,7 +3,7 @@ import {PrismaClient} from './generated/client';
 
 export {AdminRole, ArticleMetric, EditorialAction, ContentStatus, ContentKind, Locale, Prisma, PrismaClient, QuizMode, QuizTaxonomyKind} from './generated/client';
 export {hashPassword, verifyPassword, normalizeEmail} from './admin-password';
-export {publicContent, sourcedKinds} from './public-content';
+export {educationalExperienceKinds, publicContent, sourcedKinds} from './public-content';
 export {findPdfPublication, publicationPdfRevision} from './article-pdf';
 export {correctQuizAnswer, extractQuizCandidates, quizSlug, quizUuid, scoreQuiz} from './quiz';
 export type {QuestionContent, QuestionText, QuizDraft, QuizLocale, QuizSnapshot} from './quiz';

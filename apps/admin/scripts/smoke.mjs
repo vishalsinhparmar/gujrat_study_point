@@ -186,6 +186,7 @@ try {
     await expectRedirect(await submit(item, 'Save draft', {...values, 'gu-title': updateTitle}, administrator), /saved=1$/);
     const saved = await db.content.findUniqueOrThrow({where: {id: item.split('/').at(-1)}, include: {translations: true}});
     assert.equal(saved.kind, kind);
+    assert.equal(saved.experienceVersion, kind === 'EXAM' ? 2 : 1);
     assert.equal(saved.translations[0].title, updateTitle);
     const group = field.startsWith('gu-') ? 'localized' : 'shared';
     assert.equal(saved.translations[0].details.editorial[group][field.split('detail-')[1]], value);
