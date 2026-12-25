@@ -30,9 +30,9 @@ const formIds = (form: FormData, field: string, max: number) => {
 
 const owned = (user: Awaited<ReturnType<typeof requireUser>>) => user.role === 'AUTHOR' ? {authorId: user.id} : {};
 
-function feedback(error: unknown): never {
+function feedback(error: unknown, context: Record<string, string> = {}): never {
   const known = error instanceof Error && error.message.length < 180 && !error.message.includes('\n');
-  redirect(`/quizzes?${new URLSearchParams({error: known ? (error as Error).message : 'The change could not be saved.'})}`);
+  redirect(`/quizzes?${new URLSearchParams({...context, error: known ? (error as Error).message : 'The change could not be saved.'})}`);
 }
 
 function questionFields(form: FormData): QuestionContent {
@@ -78,7 +78,7 @@ export async function saveQuizTaxonomy(form: FormData) {
       if (!quizUuid.test(id)) throw new Error('Choose a valid taxonomy item.');
       await db.quizTaxonomy.update({where: {id, kind}, data: {gu, en, parentId: data.parentId}});
     } else await db.quizTaxonomy.create({data});
-  } catch (error) { feedback(error); }
+  } catch (error) { feedback(error, {section: 'classifications'}); }
   redirect('/quizzes?status=taxonomy');
 }
 
@@ -100,7 +100,7 @@ export async function saveQuestion(form: FormData) {
       });
       if (!updated.count) throw new Error('The question changed. Reload and try again.');
     }
-  } catch (error) { feedback(error); }
+  } catch (error) { feedback(error, id ? {question: id} : {create: 'question'}); }
   redirect(`/quizzes?question=${id}&status=saved#question-editor`);
 }
 
@@ -126,11 +126,30 @@ export async function changeQuestion(form: FormData) {
         questionId: id, version: version + 1, content: item.content as Prisma.InputJsonValue
       }});
     });
-    redirect(`/quizzes?question=${id}&status=saved#question-editor`);
+    redirect(action === 'archive' && form.get('returnToBank') === '1'
+      ? '/quizzes?status=removed#question-bank' : `/quizzes?question=${id}&status=saved#question-editor`);
   } catch (error) {
     if (error && typeof error === 'object' && 'digest' in error) throw error;
     feedback(error);
   }
+}
+
+export async function deleteQuestionDraft(form: FormData) {
+  const user = await requireUser();
+  try {
+    if (form.get('action') !== 'delete') throw new Error('Confirm deletion of the draft question.');
+    const id = entryId(form, 'id');
+    const version = versionOf(form);
+    await database().$transaction(async tx => {
+      const referenced = await tx.quiz.findFirst({where: {draft: {path: ['questionIds'], array_contains: [id]}}, select: {id: true}});
+      if (referenced) throw new Error('Remove this question from the quiz draft before deleting it.');
+      const deleted = await tx.quizQuestion.deleteMany({
+        where: {id, version, ...owned(user), status: 'DRAFT', revisions: {none: {}}}
+      });
+      if (!deleted.count) throw new Error('Only unpublished drafts can be deleted. Reload the Question Bank and try again.');
+    });
+  } catch (error) { feedback(error); }
+  redirect('/quizzes?status=deleted#question-bank');
 }
 
 export async function importQuestions(form: FormData) {
@@ -214,7 +233,7 @@ export async function saveQuiz(form: FormData) {
       });
       if (!saved.count) throw new Error('The quiz changed or the original URL slug was edited.');
     }
-  } catch (error) { feedback(error); }
+  } catch (error) { feedback(error, {section: 'builder'}); }
   redirect(`/quizzes?quiz=${id}&status=saved#quiz-editor`);
 }
 
@@ -263,7 +282,7 @@ export async function changeQuiz(form: FormData) {
       if (!updated.count) throw new Error('The quiz changed.');
       if (status === 'PUBLISHED' && edition) await db.quizEdition.create({data: {quizId: id, version: version + 1, snapshot: edition, publishedAt}});
     });
-  } catch (error) { feedback(error); }
+  } catch (error) { feedback(error, {section: 'builder'}); }
   redirect(`/quizzes?quiz=${id}&status=saved#quiz-editor`);
 }
 
@@ -286,6 +305,6 @@ export async function setDailyQuiz(form: FormData) {
       }
       await db.quizDaily.upsert({where: {day: date}, create: {day: date, quizId}, update: {quizId}});
     }
-  } catch (error) { feedback(error); }
+  } catch (error) { feedback(error, {section: 'daily'}); }
   redirect('/quizzes?status=daily#daily-quiz');
 }
