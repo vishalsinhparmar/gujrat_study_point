@@ -29,8 +29,9 @@ export function extractQuizCandidates(markdown: string) {
     }
   };
   for (const raw of markdown.split(/\r?\n/)) {
-    const line = raw.trim().replace(/^#{1,6}\s+|^[-*]\s+/g, '').replace(/^(?:\*\*|__)(.*)(?:\*\*|__)$/, '$1');
-    const option = /^(?:\(([A-D])\)|([A-D])[.)])\s*(.+)$/i.exec(line);
+    const line = raw.trim().replace(/^#{1,6}\s+/, '').replace(/^[-*+]\s+/, '')
+      .replace(/^(?:\*\*|__)(.+?)(?:\*\*|__)/, '$1').trim();
+    const option = /^(?:\(([A-D])\)|([A-D])[.):])\s*(.+)$/i.exec(line);
     if (option && prompt) {
       const letter = (option[1] ?? option[2]).toUpperCase();
       if (options.has(letter)) options = new Map();

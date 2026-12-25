@@ -135,6 +135,7 @@ export async function changeQuestion(form: FormData) {
 
 export async function importQuestions(form: FormData) {
   const user = await requireUser();
+  let imported = 0, skipped = 0;
   try {
     const db = database(), articleId = entryId(form, 'articleId'), topicId = entryId(form, 'topicId');
     const locale = safeText(form, 'locale');
@@ -146,17 +147,40 @@ export async function importQuestions(form: FormData) {
       db.quizTaxonomy.findFirst({where: {id: topicId, kind: 'TOPIC'}})
     ]);
     if (!article || !topic) throw new Error('Choose a published source and a quiz topic.');
-    const body = article.paragraphs.join('\n\n');
+    const pasted = form.has('mcqMarkdown') ? safeText(form, 'mcqMarkdown', 60_000) : '';
+    const body = pasted || article.paragraphs.join('\n\n');
     const found = extractQuizCandidates(body);
-    if (!found.length) throw new Error('No numbered questions with A–D options were found. Add the questions through the editor.');
-    const originRevision = createHash('sha256').update(body).digest('hex');
+    if (!found.length) throw new Error(pasted
+      ? 'No complete numbered questions with A–D options were found in the pasted text.'
+      : 'No complete numbered questions with A–D options were found in the published translation. Add them to the article or paste them below.');
     const empty = {prompt: '', options: ['', '', '', ''], explanation: ''};
-    await db.quizQuestion.createMany({data: found.map(question => ({
-      authorId: user.id, topicId, originArticleId: articleId, originRevision,
-      content: {gu: empty, en: empty, [locale]: question, correct: -1, difficulty: 'medium', source: article.content.sources[0]?.url ?? ''}
-    }))});
-  } catch (error) { feedback(error); }
-  redirect('/quizzes?status=imported#question-bank');
+    const normalize = (text: string) => text.normalize('NFC').trim().replace(/s+/g, ' ').toLowerCase();
+    await db.$transaction(async tx => {
+      // Serialize imports for the same source without changing the source record.
+      await tx.$queryRaw`SELECT id FROM "Content" WHERE id = ${articleId}::uuid FOR UPDATE`;
+      const existing = await tx.quizQuestion.findMany({where: {originArticleId: articleId}, select: {originRevision: true, content: true}});
+      const keys = new Set(existing.map(item => item.originRevision));
+      const prompts = new Set(existing.map(item => normalize((item.content as QuestionContent)[locale].prompt)));
+      const data = found.flatMap(question => {
+        const prompt = normalize(question.prompt);
+        const fingerprint = createHash('sha256').update(locale + '\n' + prompt).digest('hex');
+        if (keys.has(fingerprint) || prompts.has(prompt)) return [];
+        keys.add(fingerprint);
+        prompts.add(prompt);
+        return [{
+          authorId: user.id, topicId, originArticleId: articleId, originRevision: fingerprint, status: 'DRAFT' as const,
+          content: {gu: empty, en: empty, [locale]: question, correct: -1, difficulty: 'medium', source: article.content.sources[0]?.url ?? ''}
+        }];
+      });
+      imported = data.length ? (await tx.quizQuestion.createMany({data})).count : 0;
+      skipped = found.length - imported;
+    });
+  } catch (error) {
+    const message = error instanceof Error && error.message.length < 180 && !error.message.includes('\n')
+      ? error.message : 'Question import failed. Try again or contact the site administrator.';
+    redirect('/quizzes?' + new URLSearchParams({importError: message}) + '#question-bank');
+  }
+  redirect('/quizzes?' + new URLSearchParams({imported: String(imported), skipped: String(skipped)}) + '#question-bank');
 }
 
 export async function saveQuiz(form: FormData) {
