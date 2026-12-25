@@ -265,6 +265,15 @@ try {
   assert.ok(questions.every(question => question.status === 'DRAFT' && question.content.correct === -1));
   const search = await fetchPage('/quizzes?q=' + encodeURIComponent('ગુજરાતી કસોટી 25'), administrator);
   assert.match((await search.text()).replaceAll('<!-- -->', ''), /1 match for/);
+  const nextPage = await fetchPage(`/quizzes?topic=${topic.id}&questionStatus=DRAFT&page=2`, administrator);
+  const nextPageHtml = (await nextPage.text()).replaceAll('<!-- -->', '');
+  assert.match(nextPageHtml, /Page 2 of 2/);
+  assert.match(nextPageHtml, /25 questions/);
+  const target = questions[0];
+  await expectRedirect(await submit('/quizzes', 'Delete draft', {
+    id: target.id, version: String(target.version), action: 'delete'
+  }, administrator), /status=deleted#question-bank$/);
+  assert.equal(await db.quizQuestion.count({where: {topicId: topic.id}}), 24);
   assert.equal((await homepage('gu')).lead.slug, guOnlySlug);
   await expectRedirect(await submit(path, 'Set as homepage lead', {'feature-action': 'select'}, editor), /saved=1$/);
   const selected = await homepage('gu');
