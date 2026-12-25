@@ -186,7 +186,7 @@ try {
     await expectRedirect(await submit(item, 'Save draft', {...values, 'gu-title': updateTitle}, administrator), /saved=1$/);
     const saved = await db.content.findUniqueOrThrow({where: {id: item.split('/').at(-1)}, include: {translations: true}});
     assert.equal(saved.kind, kind);
-    assert.equal(saved.experienceVersion, kind === 'EXAM' ? 2 : 1);
+    assert.equal(saved.experienceVersion, 2);
     assert.equal(saved.translations[0].title, updateTitle);
     const group = field.startsWith('gu-') ? 'localized' : 'shared';
     assert.equal(saved.translations[0].details.editorial[group][field.split('detail-')[1]], value);
@@ -249,6 +249,22 @@ try {
 
   await expectRedirect(await submit(adminDraft, 'Submit for review', {action: 'submit'}, administrator), /saved=1$/);
   await expectRedirect(await submit(adminDraft, 'Publish now', {action: 'publish'}, administrator), /saved=1$/);
+  const subject = await db.quizTaxonomy.create({data: {kind: 'SUBJECT', slug, gu: 'કસોટી', en: 'Import smoke'}});
+  const topic = await db.quizTaxonomy.create({data: {kind: 'TOPIC', slug, gu: 'કસોટી', en: 'Import smoke topic', parentId: subject.id}});
+  const importFields = {articleId: adminDraft.split('/').at(-1), topicId: topic.id, locale: 'gu'};
+  const missing = await expectRedirect(await submit('/quizzes', 'Import draft candidates', importFields, administrator), /importError=.*#question-bank$/);
+  assert.match(await (await fetchPage(missing, administrator)).text(), /No complete numbered questions/);
+  assert.equal(await db.quizQuestion.count({where: {topicId: topic.id}}), 0);
+  const mcqMarkdown = Array.from({length: 25}, (_, i) =>
+    `**${i + 1}.** ગુજરાતી કસોટી ${i + 1}?\n**A.** એક\nB. બે\n(C) ત્રણ\nD: ચાર`).join('\n\n');
+  const imported = await expectRedirect(await submit('/quizzes', 'Import draft candidates', {...importFields, mcqMarkdown}, administrator), /imported=25&skipped=0#question-bank$/);
+  assert.match(await (await fetchPage(imported, administrator)).text(), /25(?:<!-- -->)? drafts imported/);
+  await expectRedirect(await submit('/quizzes', 'Import draft candidates', {...importFields, mcqMarkdown}, administrator), /imported=0&skipped=25#question-bank$/);
+  const questions = await db.quizQuestion.findMany({where: {topicId: topic.id}});
+  assert.equal(questions.length, 25);
+  assert.ok(questions.every(question => question.status === 'DRAFT' && question.content.correct === -1));
+  const search = await fetchPage('/quizzes?q=' + encodeURIComponent('ગુજરાતી કસોટી 25'), administrator);
+  assert.match((await search.text()).replaceAll('<!-- -->', ''), /1 match for/);
   assert.equal((await homepage('gu')).lead.slug, guOnlySlug);
   await expectRedirect(await submit(path, 'Set as homepage lead', {'feature-action': 'select'}, editor), /saved=1$/);
   const selected = await homepage('gu');
@@ -342,6 +358,9 @@ try {
 } finally {
   const ids = users.map(({id}) => id);
   try {
+    await db.quizQuestion.deleteMany({where: {topic: {slug, kind: 'TOPIC'}}});
+    await db.quizTaxonomy.deleteMany({where: {slug, kind: 'TOPIC'}});
+    await db.quizTaxonomy.deleteMany({where: {slug, kind: 'SUBJECT'}});
     if (coverId) {
       const asset = await db.mediaAsset.delete({where: {id: coverId}});
       await removeMedia(asset.storageKey);

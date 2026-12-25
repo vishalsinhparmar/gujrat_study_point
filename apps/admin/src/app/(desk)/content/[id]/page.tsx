@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {educationalExperienceKinds, findPdfPublication, mediaStorageMode, publicationPdfRevision, publicContent, sourcedKinds} from '@gsp/database';
+import {findPdfPublication, mediaStorageMode, publicationPdfRevision, publicContent, sourcedKinds} from '@gsp/database';
 import {EditorialBody, EditorialImage, editorialPresentation} from '@gsp/ui';
 import {ContentEditor} from '@/components/content-editor';
 import {VisibilityControl} from '@/components/visibility-control';
@@ -178,7 +178,7 @@ export default async function EditItem({params, searchParams}: {
             <button type="submit">Upload attachment</button>
           </form> : <p className="muted">File storage is unavailable.</p>}
       </section>}
-      {educationalExperienceKinds.includes(record.kind) && user.role !== 'AUTHOR' && <section className="section" id="article-experience">
+      {user.role !== 'AUTHOR' && <section className="section" id="article-experience">
         <h2>Article experience</h2>
         <p>{record.experienceVersion === 2 ? 'Version 2 ? Educational article' : 'Version 1 ? Original article'}</p>
         {record.experienceVersion === 1 && <Link href={'?experience=preview#article-experience'}>Preview Version 2</Link>}

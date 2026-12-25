@@ -1,4 +1,4 @@
-import {AdminRole, ContentStatus, EditorialAction, educationalExperienceKinds, inlineMediaKey, inlineMediaPath, maxMediaBytes, Prisma, publicContent, sourcedKinds} from '@gsp/database';
+import {AdminRole, ContentStatus, EditorialAction, inlineMediaKey, inlineMediaPath, maxMediaBytes, Prisma, publicContent, sourcedKinds} from '@gsp/database';
 import {database} from './database';
 import {FormValidationError, reviewRequirements, ValidationError} from './editorial-input';
 import type {contentKind, parseDraft} from './editorial-input';
@@ -88,8 +88,7 @@ export async function logRevision(tx: Prisma.TransactionClient, id: string, acto
 
 export async function createDraft(actor: Actor, kind: ReturnType<typeof contentKind>, draft: Draft) {
   return database().$transaction(async (tx) => {
-    const experienceVersion = educationalExperienceKinds.includes(kind) ? 2 : 1;
-    const record = await tx.content.create({data: {kind, authorId: actor.id, experienceVersion}, select: {id: true}});
+    const record = await tx.content.create({data: {kind, authorId: actor.id, experienceVersion: 2}, select: {id: true}});
     await writeDraft(tx, record.id, kind, draft);
     await logRevision(tx, record.id, actor.id, 'CREATED');
     return record.id;

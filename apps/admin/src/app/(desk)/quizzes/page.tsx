@@ -36,7 +36,7 @@ function Workflow({id, version, status, editor, question}: {
   </form>;
 }
 
-export default async function QuizDesk({searchParams}: {searchParams: Promise<{question?: string; quiz?: string; taxonomy?: string; status?: string; error?: string; q?: string}>}) {
+export default async function QuizDesk({searchParams}: {searchParams: Promise<{question?: string; quiz?: string; taxonomy?: string; status?: string; error?: string; q?: string; imported?: string; skipped?: string; importError?: string}>}) {
   const user = await requireUser();
   const editor = user.role !== 'AUTHOR';
   const scope = editor ? {} : {authorId: user.id};
@@ -95,19 +95,26 @@ export default async function QuizDesk({searchParams}: {searchParams: Promise<{q
     </section>
     <section id="question-bank" className="section">
       <h2>Question bank</h2>
-      <form method="get" action="/quizzes" className="inline-form"><label>Search questions<input name="q" defaultValue={search}/></label><button>Search</button></form>
+      {typeof query.importError === 'string' && <p className="notice error" role="alert">{query.importError.slice(0, 180)}</p>}
+      {typeof query.imported === 'string' && /^\d{1,2}$/.test(query.imported) &&
+        <p className="notice" role="status">{query.imported} drafts imported. {/^\d{1,2}$/.test(query.skipped ?? '') ? query.skipped : '0'} duplicates skipped.</p>}
+      <form method="get" action="/quizzes#question-bank" className="inline-form"><label>Search questions<input name="q" defaultValue={search}/></label><button>Search</button></form>
+      {search && <p role="status">{questions.length === 60 ? '60 most recent matches' : `${questions.length} ${questions.length === 1 ? 'match' : 'matches'}`} for “{search}”. <Link href="/quizzes#question-bank">Clear search</Link></p>}
+      {!questions.length && <p>{search ? 'Try part of a question in Gujarati or English.' : 'No questions are visible in your bank yet.'}</p>}
       <ul>{questions.map(item => {
         const content = item.content as QuestionContent;
         return <li key={item.id}><Link href={`/quizzes?question=${item.id}#question-editor`}>{content.en.prompt || content.gu.prompt || 'Imported draft'}</Link>
           {' · '}{item.status.replace('_', ' ').toLowerCase()}</li>;
       })}</ul>
       <p><Link href="/quizzes#question-editor">New question</Link></p>
-      <details><summary>Import question candidates from a published article</summary>
-        <p>Numbered questions with A–D options are imported as drafts. The editor must confirm the answer and add the explanations and second language.</p>
+      <details open={typeof query.importError === 'string'}><summary>Import question candidates from a published article</summary>
+        <p>Import numbered questions with A–D options from the published translation, or paste the questions below if they are stored separately. Confirm the answer and complete the translations before review.</p>
         <form action={importQuestions} className="quiz-desk-fields">
           <Choices options={articleOptions} name="articleId" label="Published article" required/>
           <Choices options={topics} name="topicId" label="Topic" required/>
           <label>Source language<select name="locale"><option value="gu">Gujarati</option><option value="en">English</option></select></label>
+          <label>MCQ Markdown (optional)<textarea name="mcqMarkdown" rows={6} maxLength={60000}
+            placeholder={'1. Question text\nA. First option\nB. Second option\nC. Third option\nD. Fourth option'}/></label>
           <button>Import draft candidates</button>
         </form>
       </details>
